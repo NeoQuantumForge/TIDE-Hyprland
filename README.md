@@ -4,7 +4,13 @@ A keyboard-first desktop for Arch Linux and Hyprland. Pick a wallpaper, tune a c
 
 ![Ghibli folder in the TIDE carousel, captured in offscreen Qt](carousel.webp)
 
-[Browse all 84 built-in scenes](GALLERY.md) · [Source folders and credits](SOURCES.md) · [Install on Arch](#install-on-arch)
+[Browse all 124 built-in scenes](GALLERY.md) · [Source folders and credits](SOURCES.md) · [Install on Arch](#install-on-arch)
+
+**New in the gallery** · [Luffy](GALLERY.md#luffy) · [Cyberpunk](GALLERY.md#cyberpunk) · [Third Reich](GALLERY.md#third-reich) · [Star Wars](GALLERY.md#star-wars) · [Gotham](GALLERY.md#gotham)
+
+![Neon Courier in the Cyberpunk folder, captured in offscreen Qt](cyberpunk.webp)
+
+Already running TIDE 1.4? From your clone, run `git pull --ff-only` and `bash install.sh` outside Hyprland, then log back in. The 40 new scenes are bundled. Your downloaded collections stay in place.
 
 ## Super + Alt + W
 
@@ -33,6 +39,11 @@ If a custom shortcut takes priority, run `~/.local/bin/tide gallery`. The picker
 | [Japanese Art](Wallpapers/Japanese%20Art) | 10 | Woodblock landscapes, birds, carp and ink silhouettes |
 | [Medieval Knight](Wallpapers/Medieval%20Knight) | 10 | Armor, mist, gothic ruins and mountain passes |
 | [Space](Wallpapers/Space) | 10 | Soviet and American space race poster illustrations |
+| [Luffy](Wallpapers/Luffy) | 10 | One Piece fan art from the Grand Line to Gear Five |
+| [Cyberpunk](Wallpapers/Cyberpunk) | 10 | Neon cityscapes, a motorcycle courier, a cybernetics engineer and a radio operator |
+| [Third Reich](Wallpapers/Third%20Reich) | 10 | Historical remembrance of censorship, persecution, resistance and the consequences of war |
+| [Star Wars](Wallpapers/Star%20Wars) | 5 | Worlds of the galaxy, from twin suns to ice plains |
+| [Gotham](Wallpapers/Gotham) | 5 | Rain, gothic skylines and art deco silhouettes |
 
 ![Space folder with First Light selected, captured in offscreen Qt](space.webp)
 
@@ -108,7 +119,7 @@ cd TIDE-Hyprland
 bash install.sh --packages --collections
 ```
 
-Omit `--collections` to install only the 84 bundled scenes. With a downloaded ZIP, extract the folder and run the last line inside it. Read the package transaction before accepting. This performs a full system upgrade and uses official repositories. It selects PipeWire, WirePlumber, NetworkManager and BlueZ. If you already use a different audio or network stack, review `bash install.sh --list` first and use `bash install.sh` once your dependencies are present. Only pacman uses sudo.
+Omit `--collections` to install only the 124 bundled scenes. With a downloaded ZIP, extract the folder and run the last line inside it. Read the package transaction before accepting. This performs a full system upgrade and uses official repositories. It selects PipeWire, WirePlumber, NetworkManager and BlueZ. If you already use a different audio or network stack, review `bash install.sh --list` first and use `bash install.sh` once your dependencies are present. Only pacman uses sudo.
 
 - Already have Hyprland config? Review it first. Run `bash install.sh --activate` after dependencies are installed to switch. It copies an existing Lua file beside the original and leaves legacy .conf files untouched. Symlinked entries require manual handling.
 - Network and Bluetooth services are left as configured. On a fresh machine use `sudo systemctl enable --now NetworkManager.service` if NetworkManager is your chosen network manager, and optionally `sudo systemctl enable --now bluetooth.service` for Bluetooth. Use `nmtui` to connect.
@@ -167,7 +178,7 @@ Three-finger horizontal swipe changes workspace. Hardware keys handle volume, mu
 
 ## Make it yours
 
-- **Appearance** has 16 palettes, 84 built-in wallpapers and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
+- **Appearance** has 16 palettes, 124 built-in wallpapers and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
 - **Window layout** controls gaps, borders, rounding, master or dwindle tiling, blur, animation, natural scrolling, wallpaper fit, panel placement, opacity and type size. Open a new TIDE terminal to pick up Kitty changes. Existing apps keep their own themes.
 - **Session** controls widgets, time format, keyboard layouts and idle lock delay. The default is US English and ten minutes. For several layouts, enter valid XKB codes such as `us,pk` and switch with Alt + Shift.
 - Theme changes regenerate Waybar, Kitty, Rofi, Mako, CAVA, Hyprlock, Hypridle and Hyprland settings. The session manager refreshes its background, panel, notifications and idle processes. Reopen existing spectrum widgets. Quiet mode resets when Mako restarts.
@@ -189,7 +200,7 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 ## Verification scope
 
-Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 37 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 38 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
 
 Linux readings were checked against /proc/meminfo, /proc/stat, df and /proc/net/dev with local loopback traffic. Check real adapters, thermal sensors and storage I/O on your Arch hardware.
 

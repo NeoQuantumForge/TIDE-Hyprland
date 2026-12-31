@@ -1,6 +1,8 @@
 # Art and source credits
 
-TIDE includes 82 AI-generated illustrations, including eight from the previous release. Blue Hour and Saturn Rise are renders of the two retained TIDE vector designs. Folder names describe visual themes. The Ghibli set contains original scenes inspired by Japanese animation and has no studio affiliation. The Space prints are imagined compositions, not historical photographs.
+TIDE includes 122 AI-generated illustrations. Blue Hour and Saturn Rise are renders of the two retained TIDE vector designs. Folder names describe visual themes. The Ghibli set contains original scenes inspired by Japanese animation and has no studio affiliation. The Space prints are imagined compositions, not historical photographs.
+
+The Luffy and Star Wars collections are unofficial fan art. The respective rights holders retain rights to the characters and designs. Gotham is a set of fictional gothic cityscapes. The Third Reich folder contains illustrative scenes of persecution, civilian life, resistance and aftermath. These are imagined compositions, not archival photographs.
 
 ## Optional downloads
 
@@ -52,4 +54,4 @@ Revision `c5e1780c29adca428dc4ca2d970bd1a6a09f18f3`
 
 ## Validation
 
-The 1.4 test run fetched all 1,001 upstream paths in a disposable environment. The proxy required a transport exception for public downloads in that environment. The shipped downloader uses normal HTTPS certificate verification. Each response matched the expected Git blob ID and length. A second offline pass decoded all 1,001 display images. The Qt picker enumerated 1,085 entries in 31 folders with no user imports. All 37 isolated tests passed. These checks cover static previews, pairing and player command selection. Actual video playback in an Arch Wayland session remains untested.
+The 1.4 test run fetched all 1,001 upstream paths in a disposable environment. The proxy required a transport exception for public downloads in that environment. The shipped downloader uses normal HTTPS certificate verification. Each response matched the expected Git blob ID and length. A second offline pass decoded all 1,001 display images. After the five-folder expansion, the Qt picker enumerated 1,125 entries across 36 folders with no user imports. All 38 isolated tests passed. A separate offscreen run opened all 40 new scenes, stepped through the 36 folders and returned to Originals. These checks cover static previews, pairing and player command selection. Actual video playback in an Arch Wayland session remains untested.

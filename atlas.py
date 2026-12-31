@@ -25,6 +25,11 @@ FOLDERS = [
     "Japanese Art",
     "Medieval Knight",
     "Space",
+    "Luffy",
+    "Cyberpunk",
+    "Third Reich",
+    "Star Wars",
+    "Gotham",
 ]
 for folder in FOLDERS:
     for image in sorted((HERE / "Wallpapers" / folder).glob("*.webp")):

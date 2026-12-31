@@ -1,6 +1,8 @@
 # TIDE · Scene index
 
-All 84 local wallpapers in picker order. Open any thumbnail for the original file. The images load directly from this repository.
+All 124 local wallpapers in picker order. Open any thumbnail for the original file. The images load directly from this repository.
+
+[Luffy](#luffy) · [Cyberpunk](#cyberpunk) · [Third Reich](#third-reich) · [Star Wars](#star-wars) · [Gotham](#gotham)
 
 ## Originals
 
@@ -93,3 +95,53 @@ All 84 local wallpapers in picker order. Open any thumbnail for the original fil
 | [![Mission Control](Wallpapers/Space/Mission%20Control.webp)](Wallpapers/Space/Mission%20Control.webp)<br>Mission Control | [![Ocean Return](Wallpapers/Space/Ocean%20Return.webp)](Wallpapers/Space/Ocean%20Return.webp)<br>Ocean Return |
 | [![Red Dust](Wallpapers/Space/Red%20Dust.webp)](Wallpapers/Space/Red%20Dust.webp)<br>Red Dust | [![Rendezvous](Wallpapers/Space/Rendezvous.webp)](Wallpapers/Space/Rendezvous.webp)<br>Rendezvous |
 | [![To the Stars](Wallpapers/Space/To%20the%20Stars.webp)](Wallpapers/Space/To%20the%20Stars.webp)<br>To the Stars | [![Two Horizons](Wallpapers/Space/Two%20Horizons.webp)](Wallpapers/Space/Two%20Horizons.webp)<br>Two Horizons |
+
+## Luffy
+
+| | |
+|---|---|
+| [![Drums of Liberation](Wallpapers/Luffy/Drums%20of%20Liberation.webp)](Wallpapers/Luffy/Drums%20of%20Liberation.webp)<br>Drums of Liberation | [![Freedom Tide](Wallpapers/Luffy/Freedom%20Tide.webp)](Wallpapers/Luffy/Freedom%20Tide.webp)<br>Freedom Tide |
+| [![Grand Line](Wallpapers/Luffy/Grand%20Line.webp)](Wallpapers/Luffy/Grand%20Line.webp)<br>Grand Line | [![Harbor Feast](Wallpapers/Luffy/Harbor%20Feast.webp)](Wallpapers/Luffy/Harbor%20Feast.webp)<br>Harbor Feast |
+| [![Red Hawk](Wallpapers/Luffy/Red%20Hawk.webp)](Wallpapers/Luffy/Red%20Hawk.webp)<br>Red Hawk | [![Snowbound](Wallpapers/Luffy/Snowbound.webp)](Wallpapers/Luffy/Snowbound.webp)<br>Snowbound |
+| [![Storm Captain](Wallpapers/Luffy/Storm%20Captain.webp)](Wallpapers/Luffy/Storm%20Captain.webp)<br>Storm Captain | [![Straw Hat Promise](Wallpapers/Luffy/Straw%20Hat%20Promise.webp)](Wallpapers/Luffy/Straw%20Hat%20Promise.webp)<br>Straw Hat Promise |
+| [![Sunflower Deck](Wallpapers/Luffy/Sunflower%20Deck.webp)](Wallpapers/Luffy/Sunflower%20Deck.webp)<br>Sunflower Deck | [![Wano Wind](Wallpapers/Luffy/Wano%20Wind.webp)](Wallpapers/Luffy/Wano%20Wind.webp)<br>Wano Wind |
+
+## Cyberpunk
+
+| | |
+|---|---|
+| [![Acid Express](Wallpapers/Cyberpunk/Acid%20Express.webp)](Wallpapers/Cyberpunk/Acid%20Express.webp)<br>Acid Express | [![Aftermarket](Wallpapers/Cyberpunk/Aftermarket.webp)](Wallpapers/Cyberpunk/Aftermarket.webp)<br>Aftermarket |
+| [![Blackout District](Wallpapers/Cyberpunk/Blackout%20District.webp)](Wallpapers/Cyberpunk/Blackout%20District.webp)<br>Blackout District | [![Deep Port](Wallpapers/Cyberpunk/Deep%20Port.webp)](Wallpapers/Cyberpunk/Deep%20Port.webp)<br>Deep Port |
+| [![Ghost Kiosk](Wallpapers/Cyberpunk/Ghost%20Kiosk.webp)](Wallpapers/Cyberpunk/Ghost%20Kiosk.webp)<br>Ghost Kiosk | [![Lunar Frequency](Wallpapers/Cyberpunk/Lunar%20Frequency.webp)](Wallpapers/Cyberpunk/Lunar%20Frequency.webp)<br>Lunar Frequency |
+| [![Memory Vault](Wallpapers/Cyberpunk/Memory%20Vault.webp)](Wallpapers/Cyberpunk/Memory%20Vault.webp)<br>Memory Vault | [![Neon Courier](Wallpapers/Cyberpunk/Neon%20Courier.webp)](Wallpapers/Cyberpunk/Neon%20Courier.webp)<br>Neon Courier |
+| [![Night Surgeon](Wallpapers/Cyberpunk/Night%20Surgeon.webp)](Wallpapers/Cyberpunk/Night%20Surgeon.webp)<br>Night Surgeon | [![Stacked City](Wallpapers/Cyberpunk/Stacked%20City.webp)](Wallpapers/Cyberpunk/Stacked%20City.webp)<br>Stacked City |
+
+## Third Reich
+
+A documentary-style set about repression, resistance and the aftermath of Nazi rule. The scenes are illustrations.
+
+| | |
+|---|---|
+| [![After Judgment](Wallpapers/Third%20Reich/After%20Judgment.webp)](Wallpapers/Third%20Reich/After%20Judgment.webp)<br>After Judgment | [![Atlantic Wall](Wallpapers/Third%20Reich/Atlantic%20Wall.webp)](Wallpapers/Third%20Reich/Atlantic%20Wall.webp)<br>Atlantic Wall |
+| [![Berlin 1945](Wallpapers/Third%20Reich/Berlin%201945.webp)](Wallpapers/Third%20Reich/Berlin%201945.webp)<br>Berlin 1945 | [![Blackout](Wallpapers/Third%20Reich/Blackout.webp)](Wallpapers/Third%20Reich/Blackout.webp)<br>Blackout |
+| [![Broken Glass](Wallpapers/Third%20Reich/Broken%20Glass.webp)](Wallpapers/Third%20Reich/Broken%20Glass.webp)<br>Broken Glass | [![Burned Pages](Wallpapers/Third%20Reich/Burned%20Pages.webp)](Wallpapers/Third%20Reich/Burned%20Pages.webp)<br>Burned Pages |
+| [![Empty Platform](Wallpapers/Third%20Reich/Empty%20Platform.webp)](Wallpapers/Third%20Reich/Empty%20Platform.webp)<br>Empty Platform | [![Forbidden Radio](Wallpapers/Third%20Reich/Forbidden%20Radio.webp)](Wallpapers/Third%20Reich/Forbidden%20Radio.webp)<br>Forbidden Radio |
+| [![Last Tram](Wallpapers/Third%20Reich/Last%20Tram.webp)](Wallpapers/Third%20Reich/Last%20Tram.webp)<br>Last Tram | [![White Rose](Wallpapers/Third%20Reich/White%20Rose.webp)](Wallpapers/Third%20Reich/White%20Rose.webp)<br>White Rose |
+
+## Star Wars
+
+[![Bespin Sunset](Wallpapers/Star%20Wars/Bespin%20Sunset.webp)](Wallpapers/Star%20Wars/Bespin%20Sunset.webp)<br>Bespin Sunset
+
+| | |
+|---|---|
+| [![Binary Evening](Wallpapers/Star%20Wars/Binary%20Evening.webp)](Wallpapers/Star%20Wars/Binary%20Evening.webp)<br>Binary Evening | [![Coruscant Dusk](Wallpapers/Star%20Wars/Coruscant%20Dusk.webp)](Wallpapers/Star%20Wars/Coruscant%20Dusk.webp)<br>Coruscant Dusk |
+| [![Echo Base](Wallpapers/Star%20Wars/Echo%20Base.webp)](Wallpapers/Star%20Wars/Echo%20Base.webp)<br>Echo Base | [![Naboo Morning](Wallpapers/Star%20Wars/Naboo%20Morning.webp)](Wallpapers/Star%20Wars/Naboo%20Morning.webp)<br>Naboo Morning |
+
+## Gotham
+
+[![Black Narrows](Wallpapers/Gotham/Black%20Narrows.webp)](Wallpapers/Gotham/Black%20Narrows.webp)<br>Black Narrows
+
+| | |
+|---|---|
+| [![Cathedral Hour](Wallpapers/Gotham/Cathedral%20Hour.webp)](Wallpapers/Gotham/Cathedral%20Hour.webp)<br>Cathedral Hour | [![Clocktower](Wallpapers/Gotham/Clocktower.webp)](Wallpapers/Gotham/Clocktower.webp)<br>Clocktower |
+| [![Midnight Precinct](Wallpapers/Gotham/Midnight%20Precinct.webp)](Wallpapers/Gotham/Midnight%20Precinct.webp)<br>Midnight Precinct | [![Wayne Skyline](Wallpapers/Gotham/Wayne%20Skyline.webp)](Wallpapers/Gotham/Wayne%20Skyline.webp)<br>Wayne Skyline |

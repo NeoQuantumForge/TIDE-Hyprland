@@ -599,8 +599,8 @@ class TestTide(unittest.TestCase):
     def test_collection(self):
         import gallery, atlas, hashlib
 
-        self.assertEqual(len(d.WALLS), 84)
-        self.assertEqual(len(set(d.WALLS)), 84)
+        self.assertEqual(len(d.WALLS), 124)
+        self.assertEqual(len(set(d.WALLS)), 124)
         self.assertTrue(set(d.WALLS) <= set(gallery.inventory(t)))
         seen = set()
         for name in d.WALLS:
@@ -616,10 +616,46 @@ class TestTide(unittest.TestCase):
         for folder in atlas.FOLDERS:
             self.assertEqual(
                 sum(atlas.group(k) == folder for k in d.WALLS),
-                6 if folder.startswith("Asterwake/") else 10,
+                6
+                if folder.startswith("Asterwake/")
+                else 5
+                if folder in ("Star Wars", "Gotham")
+                else 10,
             )
         with self.assertRaises(ValueError):
             t.wall("../../.config")
+
+    def test_new_wallpaper_folders(self):
+        import gallery, atlas
+
+        view = gallery.Carousel(t, self.s, True)
+        view.group_by("Space")
+        for folder, count in [
+            ("Luffy", 10),
+            ("Cyberpunk", 10),
+            ("Third Reich", 10),
+            ("Star Wars", 5),
+            ("Gotham", 5),
+        ]:
+            with self.subTest(folder=folder):
+                QTest.keyClick(view, Qt.Key_Down)
+                self.assertEqual(view.group, folder)
+                self.assertEqual(len(view.items), count)
+                self.assertTrue(all(atlas.group(k) == folder for k in view.items))
+                first = view.selected
+                QTest.keyClick(view, Qt.Key_Left)
+                self.assertEqual(view.selected, view.items[-1])
+                self.assertFalse(view.image.isNull())
+                QTest.keyClick(view, Qt.Key_Right)
+                self.assertEqual(view.selected, first)
+                self.assertFalse(view.image.isNull())
+                view.grab()
+                cards = [k for _, k in view.targets if k in view.all]
+                self.assertEqual(len(set(cards)), min(9, count))
+        QTest.keyClick(view, Qt.Key_Up)
+        self.assertEqual(view.group, "Star Wars")
+        view.reject()
+        self.assertEqual(self.s["themes"]["Lagoon"]["wall"], "Coast")
 
     def test_carousel_persist_undo(self):
         import gallery
