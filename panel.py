@@ -218,6 +218,19 @@ class Controls(QWidget):
                 button("Power", lambda: self.launch(core.BIN, "power")),
             )
         )
+        if s["plus"]["enabled"]["panel_tools"]:
+            tools = [
+                button(title, lambda a=act: self.launch(core.BIN, a))
+                for act, title in (
+                    ("devices", "Devices"),
+                    ("capture-tools", "Capture"),
+                    ("history", "History"),
+                )
+                if s["plus"]["enabled"][act]
+            ]
+            v.addLayout(
+                row(*tools, button("More", lambda: self.launch(core.BIN, "extensions")))
+            )
         self.status = label("", "note")
         self.status.setWordWrap(True)
         v.addWidget(self.status)

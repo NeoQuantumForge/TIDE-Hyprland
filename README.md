@@ -1,4 +1,4 @@
-# TIDE 1.4 · Asterwake
+# TIDE 2.0 · Asterwake
 
 A keyboard-first desktop for Arch Linux and Hyprland. Pick a wallpaper, tune a color profile, bind a group of apps to a key, or keep a borderless reference image above your work.
 
@@ -10,7 +10,54 @@ A keyboard-first desktop for Arch Linux and Hyprland. Pick a wallpaper, tune a c
 
 ![Neon Courier in the Cyberpunk folder, captured in offscreen Qt](cyberpunk.webp)
 
-Already running TIDE 1.4? From your clone, run `git pull --ff-only` and `bash install.sh` outside Hyprland, then log back in. The 40 new scenes are bundled. Your downloaded collections stay in place.
+Already using TIDE? Log out of Hyprland, then run `git pull --ff-only` and `bash install.sh` from your clone in a TTY. Log back in. The existing collection stays in place.
+
+## Make it yours
+
+Press **Super + I → Extensions**. All original wallpaper folders, profiles, pins, dashboard controls, workspace numbers and shortcut groups remain available. The only additional default binding is **Super + Alt + S**. If an existing app group uses it, that group wins.
+
+![Extensions page in Studio, captured with offscreen Qt](extensions.png)
+
+Pick a category at the top of Extensions. Select individual tools, use **Record keys** to change their shortcuts, then **Apply changes**. All tools and All off affect the ten shortcut rows. Privacy settings, automation and startup choices have their own switches. Orange key fields indicate an app group already uses that combination. The original shortcuts page in Extensions can silence individual built-ins. Lock and Studio stay available.
+
+| Shortcut | Action | Default |
+|---|---|---|
+| Super + S | Copy a selected rectangle to the clipboard | Existing |
+| Super + Alt + S | Save a selected rectangle as a private PNG under Pictures/Screenshots | On |
+| Super + Shift + S | Toggle the scratchpad | Existing |
+| Super + Ctrl + S | Save all displays together | Off |
+| Super + F10 | Open Capture studio for markup, redaction, window capture, pinning, OCR and recording | Off |
+| Super + F11 | Search windows, drag between workspaces, double-click to focus or use Alt + a number | Off |
+| Super + Ctrl + Space | Search apps, open windows, themes, app groups, desktop tools and optional local files | Off |
+| Super + Alt + P | Switch between saved scenes | Off |
+| Super + F12 | Open the widget canvas | Off |
+| Super + Alt + L | Place the active window in one of nine positions or return it to tiling | Off |
+| Super + Alt + Q | Manage connection profiles, paired devices, audio defaults and supported power profiles | Off |
+| Super + Alt + N | Browse Mako notification history | Off |
+
+### Keep a personal setup
+
+The first 2.0 installation saves a local recovery point under `~/.config/tide/personal`. Subsequent installs keep it. **Scenes → Remember my setup** deliberately replaces it with your current draft, including your permanent app commands. **Restore my setup** or `~/.local/bin/tide personal` restores those settings. Never publish that file. It excludes temporary keys. Wallpaper files, favorites, notes and widget positions live separately. Keep a separate backup of your imported pictures.
+
+1. Save a named scene from your Studio draft. Optionally link an existing permanent app group. Apply your switches before changing scenes.
+2. Each scene holds one palette and wallpaper, layout, panel settings, display assignments, widget choices, performance mode and workspace labels. Keyboard layout, key definitions, lock timing and extension permissions stay yours. Switching replaces the corresponding palette slot. Undo reverses one apply.
+3. **Automatic scene changes** checks enabled rules every 30 seconds. Rules fire at startup and on entering a condition. On ties, power takes priority over display count, then time of day. External display means more than one active output. Linked groups only launch when you explicitly switch a scene with that feature enabled.
+4. **Pack shelf** offers five local presets and import/export of data-only JSON. Import adds a scene without applying it. Export uses bundled artwork and strips group IDs, display assignments and workspace labels. No executable extensions or online store are required.
+
+### Tune the desktop
+
+- **Wallpapers / Displays** offers accent extraction, still-only mode, folder rotation and one wallpaper per output. Set rotation to zero to stop. Display overrides use stills and the carousel changes the main background. Accent sampling affects generated desktop colors and leaves your saved palette intact.
+- **Canvas** has 32 optional widgets. Choose the ones you want, enable Canvas and reopen it. Move a card by its header, resize at the lower corner, and use **Save layout** to persist positions and local notes. Tile resets the arrangement. Notes are plain text. Timers and polling stop when the window closes. Canvas is a dashboard window.
+- **Privacy** lets you hide window titles or explicitly request visible screen snapshots when Overview opens. Snapshots may include overlapping content. Hidden workspaces use application icons and labels. The window list refreshes separately. File search is opt-in and limited to common document and media formats among the first 250 directory entries each in Desktop, Documents, Downloads and Pictures.
+- **Performance** keeps the original settings under Personal. Balanced skips blur. Performance and Battery saver also skip shadows, animation and moving backgrounds. Battery saver slows Canvas sampling. These are desktop preferences. Changing the hardware power profile is a separate Device center action.
+- **Lock screen** offers a solid background, blur depth, date and clock controls without changing authentication. **Workspaces** lets you assign short names to numbers 1–10.
+- **Device center** uses NetworkManager, BlueZ, pactl and an existing powerprofilesctl service. New networks and pairing open nmtui and Blueman. TIDE leaves your system power service alone. Enable extra Quick settings controls to link these tools from Super + F6.
+
+### Capture
+
+Press Esc during selection to cancel. Region saves follow your XDG Pictures directory with a fallback to `~/Pictures`. Window capture saves the visible rectangle and can include overlapping surfaces. Drag a rectangle in Markup to highlight or redact, then copy or save. Only share the exported version after inspecting it.
+
+Enable Capture studio and opt in separately to OCR or recording. OCR copies recognized text locally. The video recorder saves a silent MKV in Videos/Screencasts and shows a stop button. Keep the selection on one output and the stop button outside it. For optional dependencies use `bash install.sh --packages --extras` during installation. This adds wf-recorder, Tesseract, English recognition data and libpulse. Install additional language data separately if needed.
 
 ## Super + Alt + W
 
@@ -99,7 +146,7 @@ You can also run `~/.local/bin/tide monitor ram`. Substitute `cpu`, `disk` or `n
 
 ### Update
 
-For an update from 1.0–1.3, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
+For an update from 1.0–1.4, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
 
 ~~~bash
 git pull --ff-only
@@ -135,7 +182,7 @@ Omit `--collections` to install only the 124 bundled scenes. With a downloaded Z
 
 Try **Super + Alt + D** for the prebuilt Study group. It requests Firefox on 1, Kitty on 2 and Thunar on 3. Apps reusing an existing process or launching via D-Bus may ignore workspace placement. Direct executable commands give the compositor a better chance of tracking new windows.
 
-Advanced entries use one command per line, e.g. `2: kitty` or `firefox --new-window`. Use absolute paths for scripts. Shell pipelines and variable expansion are disabled by default. Any command or desktop entry you explicitly add can run with your user permissions. Never save passwords or tokens as arguments. Keep shortcuts unique. Reserved shortcuts appear in Key guide. Only user shortcuts and the supplied Terminal, Browser, Files and Study bindings are editable in Studio.
+Advanced entries use one command per line, e.g. `2: kitty` or `firefox --new-window`. Use absolute paths for scripts. Shell pipelines and variable expansion are disabled by default. Any command or desktop entry you explicitly add can run with your user permissions. Never save passwords or tokens as arguments. Keep shortcuts unique. Reserved shortcuts appear in Key guide. App shortcuts and extension bindings can be remapped independently.
 
 ## Borderless picture pins
 
@@ -200,10 +247,12 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 ## Verification scope
 
-Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 38 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers.  The original 38 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+
+The 2.0 suite totals 56 tests. The 18 new checks cover upgrade behavior, key precedence, scene import and recovery, automation, desktop rendering, capture paths and cancellation, the overview, device choices and the widget canvas. The overview and layout dispatch expressions pass the Hyprland Lua parser. Device and screenshot tests use controlled inputs. No live compositor is needed to run the suite.
 
 Linux readings were checked against /proc/meminfo, /proc/stat, df and /proc/net/dev with local loopback traffic. Check real adapters, thermal sensors and storage I/O on your Arch hardware.
 
-A full pacman transaction, GPU rendering, login, physical keyboard grabs, live Wayland placement and pinning, notification service, PAM locking, audio and power management still need validation on Arch. Arch is rolling release. Rerun the tests on your installed versions.
+Live screen capture, OCR selection, video recording, display hotplug, drag and drop and device switching need a Hyprland session. A full pacman transaction, GPU rendering, login, physical keyboard grabs, live Wayland placement and pinning, notification service, PAM locking, audio and power management still need validation on Arch. Arch is rolling release. Rerun the tests on your installed versions.
 
 [Hyprland configuration](https://wiki.hypr.land/configuring/core/) · [Arch package](https://archlinux.org/packages/extra/x86_64/hyprland/) · [Waybar](https://github.com/Alexays/Waybar/wiki) · [Hyprlock](https://wiki.hypr.land/Hypr-Ecosystem/hyprlock/)

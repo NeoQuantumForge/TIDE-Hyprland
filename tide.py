@@ -14,6 +14,7 @@ import time
 from uuid import uuid4
 import design as d
 import atlas
+import harbor
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path.home() / ".config/tide"
@@ -23,6 +24,12 @@ BIN = Path.home() / ".local/bin/tide"
 LOADER = '-- Managed by TIDE Desktop\ndofile(os.getenv("HOME") .. "/.config/tide/current/desktop.lua")\n'
 ASSETS = (
     "tide.py",
+    "harbor.py",
+    "extensions.py",
+    "capture.py",
+    "desk.py",
+    "canvas.py",
+    "packs.json",
     "design.py",
     "studio.py",
     "pinboard.py",
@@ -83,6 +90,7 @@ def state(folder=LIVE):
             key in atlas.EXTERNAL and not atlas.external_path(key).is_file()
         ):
             profile["wall"] = d.THEMES[name]["wall"]
+    harbor.migrate(s)
     d.validate(s)
     return s
 
@@ -160,12 +168,13 @@ def reload():
 
 
 def apply(s, expected=None, refresh=True, source=HERE):
-    files = d.render(s)
+    d.validate(s)
     temp = [c for c in s["combos"] if c["temporary"]]
     r = runtime()
     if temp and not r:
         raise ValueError("Session shortcuts need a running Hyprland session.")
     image = wall(s["themes"][s["theme"]]["wall"], source)
+    files = d.render(s, image)
     if not image.is_file():
         raise FileNotFoundError(image)
     with exclusive():
@@ -259,6 +268,25 @@ X-Tide-Managed=true
     path.chmod(0o644)
 
 
+def checkpoint(s, replace=False):
+    """Local recovery point. Keep launch definitions private, omit session keys."""
+    d.validate(s)
+    with exclusive():
+        target = ROOT / "personal" / "settings.json"
+        if not replace and target.exists():
+            return
+        saved = {**s, "combos": [c for c in s["combos"] if not c["temporary"]]}
+        atomic(target, json.dumps(saved, indent=2))
+
+
+def recover():
+    version = LIVE.resolve()
+    target = ROOT / "personal"
+    if not (target / "settings.json").is_file():
+        raise ValueError("No personal checkpoint")
+    apply(state(target), version)
+
+
 def install(activate=False):
     for item in ASSETS:
         if not (HERE / item).is_file():
@@ -278,6 +306,7 @@ def install(activate=False):
     if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and (foreign or legacy):
         raise ValueError("Log out of Hyprland first and install from a TTY.")
     s = state()
+    checkpoint(s)
     dest = Path.home() / ".local/share/tide" / uuid4().hex
     dest.mkdir(parents=True)
     for item in ASSETS:
@@ -410,7 +439,22 @@ def services(s):
         "idle": ["hypridle", "-c", LIVE / "idle.conf"],
     }
     key = s["themes"][s["theme"]]["wall"]
-    if atlas.movie(key) and shutil.which("mpvpaper"):
+    p = harbor.effective(s)["plus"]
+    if p["enabled"]["per_output"] and p["outputs"]:
+        bg = ["swaybg", "-o", "*", *commands["background"][1:]]
+        for output, selection in p["outputs"].items():
+            try:
+                path = wall(selection)
+                if path.is_file():
+                    bg.extend(
+                        ["-o", output, "-i", path, "-m", s["choices"]["Wallpaper fit"]]
+                    )
+            except (OSError, ValueError):
+                continue
+        commands["background"] = bg
+    elif (
+        not p["enabled"]["no_motion"] and atlas.movie(key) and shutil.which("mpvpaper")
+    ):
         commands["background"] = [
             "mpvpaper",
             "-o",
@@ -427,7 +471,11 @@ def services(s):
 
 
 def wall_only(before, after):
-    if not before or before.get("theme") != after.get("theme"):
+    if (
+        not before
+        or after["plus"]["enabled"]["accent"]
+        or before.get("theme") != after.get("theme")
+    ):
         return False
     name = after["theme"]
     p = before["themes"][name]
@@ -472,6 +520,7 @@ def supervisor():
 
     current = None
     previous_settings = None
+    scheduler = harbor.Scheduler()
     try:
         sp.run(
             [
@@ -501,6 +550,11 @@ def supervisor():
                     stop(name)
                     spawn(name, cmd)
                 if first:
+                    if (
+                        s["plus"]["enabled"]["canvas"]
+                        and s["plus"]["enabled"]["dashboard"]
+                    ):
+                        open_app([BIN, "canvas"])
                     widget = s["choices"]["Startup widget"]
                     if widget != "None":
                         open_app([BIN, "clock" if widget == "Clock" else "wave"])
@@ -523,6 +577,10 @@ def supervisor():
                                 "Idle locking stopped. Check services.log.",
                             ]
                         )
+            try:
+                scheduler.tick(sys.modules[__name__], previous_settings)
+            except Exception as exc:
+                print("Scene scheduler:", exc, file=log)
             time.sleep(1)
     finally:
         for name in list(children):
@@ -537,6 +595,8 @@ def main(argv):
         os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
     if action == "install":
         install("--activate" in args)
+    elif action == "personal":
+        recover()
     elif action == "restore":
         restore()
     elif action == "start":
@@ -614,6 +674,30 @@ def main(argv):
             main(["theme", theme])
     elif action == "quiet":
         sp.run(["makoctl", "mode", "-t", "quiet"], check=True)
+    elif action in harbor.TOOLS:
+        s = state()
+        if not s["plus"]["enabled"][action]:
+            raise ValueError("Enable this tool under Studio → Extensions first.")
+        core = sys.modules[__name__]
+        if action in ("shot", "full", "capture-tools"):
+            import capture
+
+            capture.run(core, s, action)
+        elif action == "canvas":
+            import canvas
+
+            canvas.run(core, s)
+        elif action == "scenes":
+            names = harbor.saved(core)
+            if not names:
+                return main(["extensions"])
+            selected = menu("Scene", names)
+            if selected in names:
+                harbor.activate(core, selected)
+        else:
+            import desk
+
+            desk.run(core, s, action)
     elif action == "capture":
         region = sp.run(["slurp"], capture_output=True, text=True)
         if region.returncode == 0 and region.stdout.strip():
@@ -635,7 +719,7 @@ def main(argv):
             else ["cava", "-p", LIVE / "cava.conf"]
         )
         open_app(["kitty", "--class", "tide-" + action, *cmd])
-    elif action in ("settings", "help", "wall", "clock", "new", "panel"):
+    elif action in ("settings", "help", "wall", "clock", "new", "panel", "extensions"):
         import studio
 
         studio.run(action, sys.modules[__name__])
@@ -662,6 +746,15 @@ def main(argv):
         ]
         if missing:
             raise ValueError("Missing: " + ", ".join(missing))
+        optional = {
+            "ocr": "tesseract",
+            "record": "wf-recorder",
+            "devices": "pactl",
+            "history": "makoctl",
+        }
+        for tool, program in optional.items():
+            if state()["plus"]["enabled"][tool] and not shutil.which(program):
+                print("Optional feature unavailable:", tool, "needs", program)
         if runtime():
             errors = json.loads(control("-j", "configerrors") or "[]")
             if errors:

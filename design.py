@@ -1,6 +1,7 @@
 """TIDE • desktop generator. Only validated keys, IDs and scalar settings reach Lua."""
 
 import atlas
+import harbor
 import json
 import re
 import shlex
@@ -129,6 +130,7 @@ CLI = '"$HOME/.local/bin/tide" '
 def defaults():
     return dict(
         theme="Lagoon",
+        plus=harbor.defaults(),
         themes=json.loads(json.dumps(THEMES)),
         keyboard="us",
         sliders=dict(zip(LIMITS, (5, 12, 13, 2, 82, 83, 12, 10))),
@@ -205,6 +207,7 @@ def commands(lines):
 
 
 def validate(s):
+    harbor.validate(s)
     if set(s["themes"]) != set(THEMES):
         raise ValueError("Unknown themes")
     for p in s["themes"].values():
@@ -262,7 +265,7 @@ hl.config({{
  general={{gaps_in={a["Inside gap"]},gaps_out={a["Outside gap"]},border_size={a["Border width"]},
   col={{active_border="rgba({p["accent"]}ee)",inactive_border="rgba({p["base"]}88)"}},resize_on_border={b("Resize edges")},layout="{o["Layout"]}"}},
  dwindle={{default_split_ratio=1.0}},
- decoration={{rounding={a["Corner radius"]},shadow={{enabled=true,range=14,render_power=3,color=0x44000000}},
+ decoration={{rounding={a["Corner radius"]},shadow={{enabled={json.dumps(not s["plus"]["enabled"]["no_shadow"])},range=14,render_power=3,color=0x44000000}},
   blur={{enabled={b("Blur")},size=5,passes=2}}}},
  animations={{enabled={b("Animations")}}},misc={{disable_hyprland_logo=true,force_default_wallpaper=-1}},
  input={{kb_layout="{s["keyboard"]}",kb_options="{"grp:alt_shift_toggle" if "," in s["keyboard"] else ""}",touchpad={{natural_scroll={b("Natural scrolling")}}}}}
@@ -291,9 +294,12 @@ end
         + '"})\n'
     )
     taken = {c["key"] for c in s["combos"]}
-    for k, (_, action) in EXTRAS.items():
-        if k not in taken:
+    off = s["plus"]["disabled"]
+    for k, (_, action) in {**EXTRAS, **harbor.bindings(s)}.items():
+        if k not in taken and k not in off:
             out += exec_bind(k, CLI + action)
+    if s["plus"]["enabled"]["capture-tools"] and s["plus"]["enabled"]["record"]:
+        out += 'hl.window_rule({name="tide-recording",match={class="^tide-recording$"},float=true,pin=true,size="340 56",move="(monitor_w-window_w-18) 66"})\n'
     for name, size, pos in [
         ("info", "465 285", "54 92"),
         ("wave", "410 214", "(monitor_w-window_w-54) (monitor_h-window_h-68)"),
@@ -310,6 +316,8 @@ end
     }
     actions.update({d: 'focus({direction="' + d.lower() + '"})' for d in DIRECTIONS})
     for k, v in actions.items():
+        if "SUPER+" + k in off:
+            continue
         out += 'hl.bind("SUPER + ' + k.replace("+", " + ") + '",hl.dsp.' + v + ")\n"
     for k, v in {
         "I": "settings",
@@ -334,7 +342,8 @@ end
         "T": "terminal",
         "SHIFT+R": "reload",
     }.items():
-        out += exec_bind("SUPER+" + k, CLI + v)
+        if "SUPER+" + k not in off:
+            out += exec_bind("SUPER+" + k, CLI + v)
     for k, v in {
         "AudioRaiseVolume": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
         "AudioLowerVolume": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
@@ -413,6 +422,19 @@ def panel_config(s):
         "on-click": "activate",
         "disable-scroll": False,
     }
+    if s["plus"]["labels"]:
+        ws.update(
+            {
+                "format": "{icon}",
+                "format-icons": {
+                    "default": "·",
+                    **{
+                        str(n): s["plus"]["labels"].get(str(n), str(n))
+                        for n in range(1, 11)
+                    },
+                },
+            }
+        )
     if f["Keep 1–5"]:
         ws["persistent-workspaces"] = {"*": [1, 2, 3, 4, 5]}
     if not f["Extra desktops"]:
@@ -511,7 +533,9 @@ def panel_config(s):
     }
 
 
-def render(s):
+def render(s, source=None):
+    validate(s)
+    s = harbor.effective(s, source)
     cfg = lua(s)
     a = s["sliders"]
     p = s["themes"][s["theme"]]
@@ -523,7 +547,7 @@ def render(s):
         for pos in ("left", "center", "right")
         if not bar["modules-" + pos]
     )
-    return {
+    files = {
         "desktop.lua": cfg,
         "bar.json": json.dumps(bar, indent=2),
         "bar.css": f"""* {{ font-family:"JetBrainsMono Nerd Font",monospace; font-size:{a["Font size"]}pt; font-weight:bold; }}
@@ -619,3 +643,5 @@ listener {{
 }}
 """,
     }
+    files["lock.conf"] = harbor.lock(files["lock.conf"], s["plus"])
+    return files

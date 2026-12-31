@@ -406,6 +406,7 @@ class Studio(QWidget):
             "Session",
             "Key guide",
             "Panel & windows",
+            "Extensions",
         ]
         for i, (title, method) in enumerate(
             zip(
@@ -417,6 +418,7 @@ class Studio(QWidget):
                     self.session,
                     self.help_page,
                     self.panel_page,
+                    self.extensions,
                 ],
             )
         ):
@@ -439,11 +441,23 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   1.4", "note"))
+        nav.addWidget(label("  Desktop studio   2.0", "note"))
         self.go(page)
         self.preview()
 
     def go(self, i):
+        if i == 4:
+            layout = self.help_layout
+            while layout.count():
+                item = layout.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+                if item.layout():
+                    grid = item.layout()
+                    while grid.count():
+                        grid.takeAt(0).widget().deleteLater()
+                    grid.deleteLater()
+            self.help_page(layout)
         self.stack.setCurrentIndex(i)
         self.heading.setText(self.titles[i])
         for j, t in enumerate(self.tabs):
@@ -680,7 +694,13 @@ class Studio(QWidget):
             except Exception as e:
                 QMessageBox.warning(self, "Launch", str(e))
 
+    def extensions(self, v):
+        import extensions
+
+        extensions.editor(self, v)
+
     def help_page(self, v):
+        self.help_layout = v
         v.addWidget(label("SUPER IS THE WINDOWS KEY", "section"))
         v.addWidget(
             label(
@@ -688,13 +708,18 @@ class Studio(QWidget):
                 "note",
             )
         )
+        import harbor
+
         grid = QGridLayout()
         for i, (key, desc) in enumerate(
             [
                 *d.KEYS.items(),
                 *(
                     (key, desc)
-                    for key, (desc, _) in d.EXTRAS.items()
+                    for key, (desc, _) in {
+                        **d.EXTRAS,
+                        **harbor.bindings(self.s),
+                    }.items()
                     if key not in {c["key"] for c in self.s["combos"]}
                 ),
                 ("SUPER+1…0", "Workspace 1–10"),
@@ -703,6 +728,8 @@ class Studio(QWidget):
                 ("SUPER+DRAG", "Left move  /  right resize"),
             ]
         ):
+            if key in self.s["plus"]["disabled"]:
+                continue
             grid.addWidget(label(key, "note"), i, 0)
             grid.addWidget(label(desc), i, 1)
         v.addLayout(grid)
@@ -756,6 +783,8 @@ def run(action, core):
     win = (
         Clock(core) if action == "clock" else Studio(core, 4 if action == "help" else 0)
     )
+    if action == "extensions":
+        win.go(6)
     if action == "panel":
         win.go(5)
     win.show()

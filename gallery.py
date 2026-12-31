@@ -203,7 +203,9 @@ class Carousel(QDialog):
         profile = self.s["themes"][self.profile]
         profile["wall"] = self.selected
         try:
-            self.version = self.core.apply(self.s, self.version, refresh=False)
+            self.version = self.core.apply(
+                self.s, self.version, refresh=self.s["plus"]["enabled"]["accent"]
+            )
             self.saved = self.selected
             self.message = ""
         except Exception as e:

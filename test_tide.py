@@ -732,5 +732,325 @@ class TestTide(unittest.TestCase):
         c.reject()
 
 
+class ExtensionsTest(unittest.TestCase):
+    def setUp(self):
+        self.s = d.defaults()
+        self.p = self.s["plus"]
+        self.flags = self.p["enabled"]
+
+    def test_upgrade_personal(self):
+        old = self.s.copy()
+        old.pop("plus")
+        old["theme"] = "Ember"
+        old["themes"]["Ember"]["accent"] = "fecea1"
+        old["combos"][0]["key"] = "SUPER+ALT+S"
+        old["flags"]["Clock"] = False
+        old["keyboard"] = "us,pk"
+        path = home / "old-desktop"
+        t.atomic(path / "settings.json", json.dumps(old))
+        s = t.state(path)
+        self.assertEqual({k: v for k, v in s.items() if k != "plus"}, old)
+        self.assertNotIn('tide" shot', d.lua(s))
+        self.assertEqual(d.lua(s).count("SUPER + ALT + S"), 1)
+        self.assertEqual([k for k, v in s["plus"]["enabled"].items() if v], ["shot"])
+
+    def test_personal_recovery(self):
+        from copy import deepcopy
+
+        original = deepcopy(self.s)
+        original["theme"] = "Kitsune"
+        original["combos"][0]["key"] = "SUPER+ALT+H"
+        original["flags"]["Blur"] = False
+        t.checkpoint(original, True)
+        t.checkpoint(self.s)
+        self.assertEqual(
+            (t.ROOT / "personal" / "settings.json").stat().st_mode & 0o077, 0
+        )
+        t.apply(self.s)
+        t.recover()
+        self.assertEqual(t.state(), original)
+        t.main(["undo"])
+        self.assertEqual(t.state(), self.s)
+
+    def test_switches(self):
+        import harbor as h
+
+        for name in h.TOOLS:
+            self.flags[name] = True
+            self.assertIn('tide" ' + name + "'", d.lua(self.s))
+            self.flags[name] = False
+            self.assertNotIn('tide" ' + name + "'", d.lua(self.s))
+        self.p["disabled"] = ["SUPER+S", "SUPER+F6"]
+        lua = d.lua(self.s)
+        self.assertNotIn('tide" capture', lua)
+        self.assertNotIn('tide" control', lua)
+        self.assertIn("toggle_special", lua)
+        self.p["disabled"].append("SUPER+L")
+        with self.assertRaises(ValueError):
+            d.validate(self.s)
+
+    def test_key_collisions(self):
+        self.flags["canvas"] = True
+        for key in ("SUPER+S", "SUPER+ALT+S", "SUPER+F7", "SUPER+W');os.exit()"):
+            self.p["keys"]["canvas"] = key
+            with self.assertRaises(ValueError):
+                d.lua(self.s)
+        self.p["keys"]["canvas"] = "SUPER+CTRL+J"
+        self.assertIn("SUPER + CTRL + J", d.lua(self.s))
+
+    def test_isolated_scenes(self):
+        import harbor as h
+
+        self.s["keyboard"] = "us,pk"
+        self.s["sliders"]["Lock after (min)"] = 29
+        self.s["combos"][0]["lines"] = "kitty --title Private"
+        packs = h.read(t.HERE / "packs.json")
+        self.assertEqual(len(packs), 5)
+        for pack in packs.values():
+            s = h.compose(self.s, pack, True)
+            self.assertEqual(s["keyboard"], "us,pk")
+            self.assertEqual(s["sliders"]["Lock after (min)"], 29)
+            self.assertEqual(s["combos"], self.s["combos"])
+            self.assertNotIn("Private", json.dumps(h.scene(self.s)))
+            t.apply(s)
+        self.assertEqual(self.s["theme"], "Lagoon")
+
+    def test_pack_rejection(self):
+        import harbor as h
+
+        for name in ("../evil", "file/name", ".", "\n", "../"):
+            with self.assertRaises(ValueError):
+                h.scene_path(t, name)
+        for change in (
+            {"group": "a" * 12},
+            {"cmd": "bash"},
+            {"outputs": {"DP-1": "Coast"}},
+            {"widgets": ["Shell"]},
+            {"labels": {"1": "bad\ncommand"}},
+            {"sliders": {"Lock after (min)": 30}},
+            {"mode": "arbitrary"},
+        ):
+            with self.assertRaises(ValueError):
+                h.compose(self.s, {**h.scene(self.s), **change}, True)
+
+    def test_scene_trigger(self):
+        import harbor as h
+
+        self.flags["automation"] = True
+        self.p["rules"] = {"AC power": "Power", "Battery": "Quiet"}
+        scheduler = h.Scheduler()
+        with (
+            patch.object(h, "activate") as run,
+            patch.object(
+                h, "conditions", side_effect=[{"AC power"}, {"AC power"}, {"Battery"}]
+            ),
+        ):
+            for n in (0, 1, 31, 62):
+                scheduler.tick(t, self.s, n)
+            self.assertEqual(run.call_count, 2)
+            run.assert_called_with(t, "Quiet", manual=False)
+            self.flags["automation"] = False
+            scheduler.tick(t, self.s, 99)
+            self.assertEqual(run.call_count, 2)
+
+    def test_scene_group(self):
+        import harbor as h
+
+        self.flags["actions"] = True
+        t.apply(self.s)
+        uid = self.s["combos"][0]["id"]
+        t.atomic(h.scene_path(t, "Focus"), json.dumps(h.scene(self.s, uid)))
+        with patch.object(t, "launch") as launch:
+            h.activate(t, "Focus", False)
+            launch.assert_not_called()
+            h.activate(t, "Focus")
+            launch.assert_called_once_with(uid)
+
+    def test_rotation(self):
+        import harbor as h
+
+        self.p["rotation"] = 1
+        t.apply(self.s)
+        clock = h.Scheduler()
+        clock.tick(t, self.s, 0)
+        self.assertEqual(self.s, t.state())
+        clock.tick(t, self.s, 60)
+        self.assertNotEqual(t.state()["themes"]["Lagoon"]["wall"], "Coast")
+
+    def test_per_output_and_accent(self):
+        self.flags.update(per_output=True, accent=True)
+        self.p["outputs"] = {"DP-1": "Orbit"}
+        gen = t.apply(self.s)
+        self.assertIn("DP-1", t.services(self.s)["background"])
+        self.assertNotIn("#83efd0", (gen / "bar.css").read_text())
+        self.assertEqual(self.s, t.state())
+        self.p["outputs"] = {"--bad option": "Rain"}
+        with self.assertRaises(ValueError):
+            d.validate(self.s)
+
+    def test_full_config(self):
+        self.flags.update(dict.fromkeys(self.flags, True))
+        self.p["labels"] = {"1": "Work"}
+        self.p["mode"] = "Performance"
+        self.p["widgets"] = list(d.harbor.WIDGETS)
+        gen = t.apply(self.s)
+        self.assertIn("Work", (gen / "bar.json").read_text())
+        self.assertIn("animations={enabled=false}", (gen / "desktop.lua").read_text())
+        self.assertNotIn("$TIME", (gen / "lock.conf").read_text())
+        self.assertTrue(t.state()["flags"]["Animations"])
+        self.assertIn("date", (gen / "lock.conf").read_text())
+        self.assertIn("input-field", (gen / "lock.conf").read_text())
+
+    def test_capture_cancel(self):
+        import capture
+
+        with (
+            patch.object(capture, "region", return_value=None),
+            patch.object(capture, "grab") as grab,
+        ):
+            capture.run(t, self.s, "shot")
+            grab.assert_not_called()
+
+    def test_capture_paths_and_args(self):
+        import capture
+
+        data = t.wall("Coast").read_bytes()
+        with (
+            patch.object(capture, "region", return_value="-30,0 200x100"),
+            patch.object(capture.shutil, "which", return_value=None),
+            patch.object(capture.sp, "check_output", return_value=data) as run,
+        ):
+            a = capture.run(t, self.s, "shot")
+            run.assert_called_once_with(
+                ["grim", "-g", "-30,0 200x100", "-"], timeout=20
+            )
+            b = capture.run(t, self.s, "full")
+            self.assertNotEqual(a, b)
+            self.assertEqual(a.parent, home / "Pictures" / "Screenshots")
+            self.assertEqual(a.read_bytes(), data)
+            self.assertEqual(b.stat().st_mode & 0o077, 0)
+        with (
+            patch.object(t, "menu", return_value="Region · copy text"),
+            patch.object(capture, "grab") as grab,
+        ):
+            capture.run(t, self.s, "capture-tools")
+            grab.assert_not_called()
+
+    def test_overview(self):
+        import desk
+
+        self.flags["private"] = True
+        self.flags["preview"] = True
+        client = {
+            "title": "secret",
+            "class": "kitty",
+            "address": "0x123",
+            "workspace": {"id": 2},
+        }
+        with (
+            patch.object(t, "control", side_effect=['{"id":2}', json.dumps([client])]),
+            patch.object(desk.Overview, "snapshots") as capture,
+        ):
+            w = desk.Overview(t, self.s)
+            capture.assert_not_called()
+            self.assertEqual(w.boards[2].item(0).text(), "kitty")
+            w.filter.setText("firefox")
+            self.assertTrue(w.boards[2].item(0).isHidden())
+            w.timer.stop()
+            w.close()
+        with self.assertRaises(ValueError):
+            desk.move(t, '0x1" bad', 1)
+
+    def test_dispatcher_parser(self):
+        import desk
+
+        client = dict(monitor=0, address="0xABC")
+        screen = dict(
+            id=0,
+            x=-1536,
+            y=0,
+            width=1920,
+            height=1080,
+            scale=1.25,
+            reserved=[0, 40, 0, 0],
+            transform=0,
+        )
+        self.assertEqual(desk.geometry(screen, "Right half", 5), (-763, 45, 758, 814))
+        commands = []
+
+        def ipc(*args):
+            if args[0] == "dispatch":
+                commands.append(args[1])
+                return "ok"
+            return json.dumps(client if args[-1] == "activewindow" else [screen])
+
+        with (
+            patch.object(t, "control", side_effect=ipc),
+            patch.object(t, "menu", side_effect=["Left half", "Return to tiling"]),
+        ):
+            desk.snap(t, self.s)
+            desk.snap(t, self.s)
+            desk.focus(t, "0x123")
+            desk.move(t, "0x123", 9)
+        f = home / "motions.lua"
+        self.assertEqual(len(commands), 6)
+        f.write_text(
+            "\n".join(
+                f'hl.bind("SUPER + F{i + 1}",{cmd})' for i, cmd in enumerate(commands)
+            )
+        )
+        t.check(f)
+
+    def test_device_choices(self):
+        import desk, panel
+
+        def read(*args):
+            if args[0] == "nmcli":
+                return "00000000-0000-4000-8000-000000000000:vpn:tun0:Office"
+            if args[0] == "bluetoothctl":
+                return "Device 00:00:00:00:00:01 Headset"
+            if args[0] == "pactl":
+                return "3   speakers  running"
+            return "balanced:"
+
+        with patch.object(panel, "read", side_effect=read):
+            devices = desk.devices()
+            self.assertEqual(devices["Bluetooth"][0][1], "Headset")
+            self.assertEqual(devices["Output"][0][0], "3")
+            self.assertTrue(all(devices.values()))
+
+    def test_extension_editor(self):
+        t.apply(self.s)
+        w = studio.Studio(t, 6)
+        w.show()
+        for i in range(w.category.count()):
+            w.category.setCurrentIndex(i)
+            APP.processEvents()
+        w.tools["overview"].setChecked(True)
+        w.go(4)
+        w.go(6)
+        self.assertTrue(w.save())
+        self.assertTrue(t.state()["plus"]["enabled"]["overview"])
+        w.close()
+
+    def test_canvas(self):
+        import canvas, monitor
+
+        self.p["widgets"] = list(d.harbor.WIDGETS)
+        with patch.object(canvas, "desktop", return_value={}):
+            w = canvas.Canvas(t, self.s)
+            w.show()
+            APP.processEvents()
+            self.assertEqual(len(w.frames), 32)
+            w.update_fields(canvas.metrics(monitor.Sampler().sample(True)))
+            self.assertIn("%", w.fields["Memory"].text())
+            w.edit.setPlainText("Local only")
+            w.save()
+            w.close()
+            self.assertTrue(w.feed.closed)
+            self.assertEqual((t.ROOT / "notes.txt").read_text(), "Local only")
+            self.assertNotIn("Local only", json.dumps(d.harbor.scene(self.s)))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
