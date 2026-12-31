@@ -1,43 +1,62 @@
-# ≋ TIDE  /  Arch + Hyprland
+# TIDE 1.4 · Asterwake
 
-A keyboard-first Wayland desktop with floating Waybar islands, transparent Kitty terminals and a native Qt studio. Pick a scene, record a shortcut, launch a group of apps, or keep a reference image over your work.
+A keyboard-first desktop for Arch Linux and Hyprland. Pick a wallpaper, tune a color profile, bind a group of apps to a key, or keep a borderless reference image above your work.
 
-![TIDE wallpaper carousel with the Ronin scene, captured from the app in offscreen Qt](carousel.webp)
+![Ghibli folder in the TIDE carousel, captured in offscreen Qt](carousel.webp)
 
-## 104 wallpapers • Super + Alt + W
+[Browse all 84 built-in scenes](GALLERY.md) · [Source folders and credits](SOURCES.md) · [Install on Arch](#install-on-arch)
 
-Move the pointer over a card, scroll, or use **← / →**. The background fills the screen as you browse. Stop on a scene for 0.7 seconds and TIDE saves it to the active profile. The running session manager updates the desktop on its next poll. Press **Enter** or click the selected card to save immediately and close. **Esc** or right-click restores the scene you started with. If you have a custom shortcut on this combination, it wins. Run `~/.local/bin/tide gallery` instead.
+## Super + Alt + W
 
-| Key | Action |
+Move **← / →** through pictures and **↑ / ↓** through folders. Each folder remembers your position while the picker is open. The full-screen preview follows your selection. Leave it on a picture for 0.7 seconds to save it to the active profile, or press **Enter** to keep it immediately. **Esc** restores your starting picture even after auto-save. Inside Studio, you can stage the selection until you click **Apply changes**.
+
+| Control | Action |
 |---|---|
-| ↑ / ↓ | Switch categories |
-| F / G | Star or unstar the current scene / show favorites |
-| A / R | Show all / pick another at random |
-| Space | Hide or restore the strip for an unobstructed preview |
-| Home / End | First or last scene in the current selection |
+| Mouse or scroll wheel | Hover to preview, scroll to browse, click to keep, right-click to undo |
+| F or ☆ | Toggle favorite |
+| G / A | Favorites / all scenes |
+| D | Switch between a JaKooLit scene’s dark and light versions |
+| R | Shuffle inside the current folder |
+| Space | Hide the controls to inspect the full image |
+| Home / End | First or last image in the folder |
 
-The collection has 96 original vector designs drawn locally at 3840 × 2160 on first use. Explore Alpine, Cosmos, City, Dunes, Synthwave, Botanical, Ocean, Minimal, Flow, Forest, Architecture, Circuit, Aurora, Topography, Glass and Monochrome. Eight AI-generated images include anime scenes, a photographic-style Mediterranean coast and koi. The art is bundled or rendered locally. No wallpaper service, runtime downloads or AI account needed.
+If a custom shortcut takes priority, run `~/.local/bin/tide gallery`. The picker previews on one display. The selected background applies to all outputs.
 
-<details>
-<summary>See all 96 vector wallpapers by category</summary>
+### The collection
 
-![Six wallpapers per row in the order of categories listed above](prints.webp)
+| Folder | Scenes | Art direction |
+|---|---:|---|
+| [Originals](Wallpapers/Originals) | 10 | Coast, Orbit, Rain, Shrine, Ronin, Midnight Wash, Sardinia, Koi, Blue Hour and Saturn Rise |
+| [Asterwake](Wallpapers/Asterwake) | 24 | Six each in Coast, Orbit, Rain and Shrine |
+| [Ghibli](Wallpapers/Ghibli) | 10 | Pastoral flights, sleepy villages and summer light |
+| [Anime](Wallpapers/Anime) | 10 | Night trains, rooftop radios, urban rain and quiet interiors |
+| [Japanese Art](Wallpapers/Japanese%20Art) | 10 | Woodblock landscapes, birds, carp and ink silhouettes |
+| [Medieval Knight](Wallpapers/Medieval%20Knight) | 10 | Armor, mist, gothic ruins and mountain passes |
+| [Space](Wallpapers/Space) | 10 | Soviet and American space race poster illustrations |
 
-</details>
+![Space folder with First Light selected, captured in offscreen Qt](space.webp)
 
-Rendered PNG files stay under `~/.config/tide/prints-v1`. Favorites stay in `~/.config/tide/favorites.json`. Imported pictures are also available in the carousel. The picker previews one screen. The saved background is shared across outputs. Only the background service needs to restart for a wallpaper change.
+### Bring in all 1,001 external files
 
-In **Super + I → Appearance → Browse**, selection is staged with your other Studio edits. Use **Apply changes** to save them together. Favorites are independent. Reopen Studio if another window changed your profile.
+Use **`--collections`** during installation, or run the following after installing TIDE. The full download is approximately 3.02 GB plus local image caches. Each collection stays in its own folder. Some source folders contain the same artwork.
 
-![TIDE Studio appearance page, captured in an offscreen Qt session](preview.png)
+```bash
+~/.local/bin/tide sync --list
+~/.local/bin/tide sync
+~/.local/bin/tide sync --verify
+```
 
-| Coast | Orbit |
-|---|---|
-| ![Coastal railway](Coast.png) | ![Coastal rocket](Orbit.png) |
-| **Rain** | **Shrine** |
-| ![Anime station after rain](Rain.png) | ![Traveler and fox](Shrine.png) |
+To install selected folders only, use e.g. `~/.local/bin/tide sync --folder dharmx/Nord --folder "JaKooLit/Dynamic Dark" --folder "JaKooLit/Dynamic Light"`. Reopen the carousel after sync. Downloads are pinned to source commits and verified against byte counts and Git blob IDs. Rerun sync to resume or repair files. Verification reads the installed files and decodes previews offline.
 
-## Panel & windows · TIDE 1.3
+External media lives under `~/.local/share/tide/collections`. Originals are preserved. FFmpeg makes stills for videos and display copies of large images. Install [mpvpaper](https://github.com/GhostNaN/mpvpaper) for muted, looping desktop playback of GIFs and MP4s. With swaybg alone, the desktop uses a still. Previews and the lock screen always use still images. The dynamic Light and Dark folders contain paired images, with manual switching via **D**.
+
+Favorites and imports live under `~/.config/tide`. The new picker excludes retired vector scenes. Upgrades keep your imported photos, previously installed versions and old caches. Profiles pointing at a retired scene revert to that profile’s default wallpaper.
+
+## Studio
+
+![TIDE appearance settings, captured in offscreen Qt](preview.png)
+
+## Panel & windows
 
 **Super + F7** opens all panel and window switches in Studio. Make your choices, click **Preview desktop**, press Esc to return, then **Apply changes**. Space toggles the Quick settings example in the preview. The preview uses your chosen wallpaper and illustrative app icons and readings. The real panel reads Waybar and device data. **Super + I** still opens Studio if you hide the entire panel.
 
@@ -69,11 +88,11 @@ You can also run `~/.local/bin/tide monitor ram`. Substitute `cpu`, `disk` or `n
 
 ### Update
 
-For an update from 1.0–1.2, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
+For an update from 1.0–1.3, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
 
 ~~~bash
 git pull --ff-only
-bash install.sh --packages
+bash install.sh --packages --collections
 ~~~
 
 ## Install on Arch
@@ -86,10 +105,10 @@ From a TTY outside Hyprland, run the following as your normal user.
 sudo pacman -Syu --needed git
 git clone https://github.com/NeoQuantumForge/TIDE-Hyprland.git
 cd TIDE-Hyprland
-bash install.sh --packages
+bash install.sh --packages --collections
 ```
 
-With a downloaded ZIP, extract the folder and run the last line inside it. Read the package transaction before accepting. This performs a full system upgrade and uses official repositories. It selects PipeWire, WirePlumber, NetworkManager and BlueZ. If you already use a different audio or network stack, review `bash install.sh --list` first and use `bash install.sh` once your dependencies are present. Only pacman uses sudo.
+Omit `--collections` to install only the 84 bundled scenes. With a downloaded ZIP, extract the folder and run the last line inside it. Read the package transaction before accepting. This performs a full system upgrade and uses official repositories. It selects PipeWire, WirePlumber, NetworkManager and BlueZ. If you already use a different audio or network stack, review `bash install.sh --list` first and use `bash install.sh` once your dependencies are present. Only pacman uses sudo.
 
 - Already have Hyprland config? Review it first. Run `bash install.sh --activate` after dependencies are installed to switch. It copies an existing Lua file beside the original and leaves legacy .conf files untouched. Symlinked entries require manual handling.
 - Network and Bluetooth services are left as configured. On a fresh machine use `sudo systemctl enable --now NetworkManager.service` if NetworkManager is your chosen network manager, and optionally `sudo systemctl enable --now bluetooth.service` for Bluetooth. Use `nmtui` to connect.
@@ -148,7 +167,7 @@ Three-finger horizontal swipe changes workspace. Hardware keys handle volume, mu
 
 ## Make it yours
 
-- **Appearance** has 16 palettes, 104 wallpapers and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
+- **Appearance** has 16 palettes, 84 built-in wallpapers and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
 - **Window layout** controls gaps, borders, rounding, master or dwindle tiling, blur, animation, natural scrolling, wallpaper fit, panel placement, opacity and type size. Open a new TIDE terminal to pick up Kitty changes. Existing apps keep their own themes.
 - **Session** controls widgets, time format, keyboard layouts and idle lock delay. The default is US English and ten minutes. For several layouts, enter valid XKB codes such as `us,pk` and switch with Alt + Shift.
 - Theme changes regenerate Waybar, Kitty, Rofi, Mako, CAVA, Hyprlock, Hypridle and Hyprland settings. The session manager refreshes its background, panel, notifications and idle processes. Reopen existing spectrum widgets. Quiet mode resets when Mako restarts.
@@ -166,11 +185,11 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 - Undo the last saved settings with `~/.local/bin/tide undo`. Session shortcuts are separate. Reopen Studio after changing a theme elsewhere.
 - To switch away, log out and use `~/.local/bin/tide restore` from a TTY. This removes the managed loader and Studio menu entry and restores your previous Lua file when available. Packages, backups, images and app copies remain. A modified entry is never overwritten by restore.
-- To update, run `git pull --ff-only` then `bash install.sh --packages` from the clone outside Hyprland. The installer copies the code into a versioned user directory. You can move the checkout after installation.
+- To update, run `git pull --ff-only` then `bash install.sh --packages --collections` from the clone outside Hyprland. The installer copies the code into a versioned user directory. You can move the checkout after installation.
 
 ## Verification scope
 
-Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 31 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 37 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
 
 Linux readings were checked against /proc/meminfo, /proc/stat, df and /proc/net/dev with local loopback traffic. Check real adapters, thermal sensors and storage I/O on your Arch hardware.
 

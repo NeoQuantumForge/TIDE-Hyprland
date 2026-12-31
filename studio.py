@@ -439,7 +439,7 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   1.3", "note"))
+        nav.addWidget(label("  Desktop studio   1.4", "note"))
         self.go(page)
         self.preview()
 
@@ -473,6 +473,8 @@ class Studio(QWidget):
         self.walls.activated.connect(
             lambda index: self.set_wall(self.walls.itemData(index))
         )
+        self.walls.setMinimumContentsLength(18)
+        self.walls.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.walls.setMaxVisibleItems(12)
         v.addLayout(
             row(
@@ -495,7 +497,9 @@ class Studio(QWidget):
         p = self.s["themes"][n]
         self.tag.setText(n.upper() + "    /    #" + p["accent"].upper())
         self.setStyleSheet(stylesheet("#" + p["accent"]))
-        self.pic.title = p["wall"] if len(p["wall"]) < 20 else "Imported"
+        import atlas, gallery
+
+        self.pic.title = atlas.title(p["wall"])
         from gallery import preview
 
         self.pic.image = QPixmap.fromImage(preview(self.core, p["wall"], 960))
@@ -507,12 +511,8 @@ class Studio(QWidget):
                 f"background:#{pal['base']};color:#{pal['accent']};border:2px solid #{edge};padding:9px;"
             )
         self.walls.clear()
-        for w in list(d.WALLS) + [
-            f.stem
-            for f in sorted((self.core.ROOT / "images").glob("*.png"))
-            if len(f.stem) == 64
-        ]:
-            self.walls.addItem(w if len(w) < 20 else "Imported  ·  " + w[:12], w)
+        for w, group in gallery.inventory(self.core).items():
+            self.walls.addItem(group + "  ·  " + atlas.title(w), w)
         self.walls.setCurrentIndex(self.walls.findData(p["wall"]))
 
     def choose(self, name):

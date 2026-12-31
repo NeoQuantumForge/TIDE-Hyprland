@@ -199,9 +199,7 @@ class TestTide(unittest.TestCase):
     def test_image_controls(self):
         for name in d.WALLS:
             pic = pinboard.read(t.wall(name))
-            import atlas
-
-            if name in atlas.INDEX:
+            if name in ("Blue Hour", "Saturn Rise"):
                 self.assertEqual((pic.width(), pic.height()), (3840, 2160))
             pin = pinboard.Pin(pic)
             pin.show()
@@ -489,11 +487,120 @@ class TestTide(unittest.TestCase):
             w.close()
         self.assertFalse(w.feed.timer.isActive())
 
+    def test_folder_navigation(self):
+        import gallery
+
+        view = gallery.Carousel(t, self.s, True)
+        self.assertEqual(view.group, "Originals")
+        QTest.keyClick(view, Qt.Key_Left)
+        self.assertEqual(view.selected, "Saturn Rise")
+        QTest.keyClick(view, Qt.Key_Down)
+        self.assertEqual(view.group, "Asterwake/Coast")
+        self.assertEqual(len(view.items), 6)
+        QTest.keyClick(view, Qt.Key_Right)
+        remembered = view.selected
+        QTest.keyClick(view, Qt.Key_Up)
+        self.assertEqual(view.selected, "Saturn Rise")
+        QTest.keyClick(view, Qt.Key_Down)
+        self.assertEqual(view.selected, remembered)
+        QTest.keyClick(view, Qt.Key_A)
+        QTest.keyClick(view, Qt.Key_Down)
+        self.assertEqual(view.group, "Asterwake/Orbit")
+        view.reject()
+
+    def test_dark_light_pairs(self):
+        import atlas
+
+        keys = [k for k in atlas.EXTERNAL if atlas.group(k) == "JaKooLit/Dynamic Dark"]
+        self.assertEqual(len(keys), 15)
+        for k in keys:
+            other = atlas.counterpart(k)
+            self.assertEqual(atlas.group(other), "JaKooLit/Dynamic Light")
+            self.assertEqual(atlas.counterpart(other), k)
+
+    def test_source_index(self):
+        import atlas, collections
+
+        self.assertEqual(len(atlas.EXTERNAL), 1001)
+        self.assertEqual(len(set(x[-1] for x in atlas.EXTERNAL.values())), 1001)
+        count = collections.Counter(map(atlas.group, atlas.EXTERNAL))
+        self.assertEqual(sum(x.startswith("dharmx/") for x in count), 17)
+        self.assertEqual(count["dharmx/Animated"], 16)
+        self.assertEqual(sum(map(atlas.movie, atlas.EXTERNAL)), 16)
+        self.assertEqual(count["JaKooLit/Dynamic Dark"], 15)
+        self.assertEqual(count["JaKooLit/Dynamic Light"], 15)
+        self.assertEqual(count["JaKooLit/Wallpapers"], 163)
+        self.assertEqual(count["Catppuccin/Landscapes"], 14)
+        for repo, rev, rel, sha, size, dest in atlas.EXTERNAL.values():
+            self.assertRegex(rev, r"^[0-9a-f]{40}$")
+            self.assertRegex(sha, r"^[0-9a-f]{40}$")
+            self.assertGreater(size, 0)
+            self.assertNotIn("..", dest.parts)
+
+    def test_verify_repair_resume(self):
+        import atlas, collections_sync as sync, gallery, io
+
+        data = t.raw_wall("Ronin").read_bytes()
+        sha = sync.digest(t.raw_wall("Ronin"), len(data))
+        key = "ext-" + "1" * 64
+        entry = (
+            "unit/repo",
+            "f" * 40,
+            "art/name one.webp",
+            sha,
+            len(data),
+            Path("First/name one.webp"),
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(atlas, "LIBRARY", Path(tmp)),
+            patch.dict(atlas.EXTERNAL, {key: entry}, clear=True),
+            patch.object(
+                sync, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(data)
+            ) as get,
+        ):
+            target = sync.fetch(key)
+            self.assertIn("name%20one", get.call_args.args[0])
+            self.assertEqual(sync.fetch(key), target)
+            self.assertEqual(get.call_count, 1)
+            self.assertIn(key, gallery.inventory(t))
+            self.assertFalse(gallery.preview(t, key, 320).isNull())
+            target.write_bytes(bytes(len(data)))
+            with self.assertRaises(ValueError):
+                sync.fetch(key, True)
+            sync.fetch(key)
+            self.assertEqual(get.call_count, 2)
+            self.assertEqual(target.read_bytes(), data)
+            self.assertEqual(sync.fetch(key, True), target)
+            target.unlink()
+            target.symlink_to(home / "outside")
+            with self.assertRaises(ValueError):
+                sync.fetch(key)
+
+    def test_animated_background(self):
+        import atlas
+
+        k = next(k for k in atlas.EXTERNAL if atlas.movie(k))
+        self.s["themes"][self.s["theme"]]["wall"] = k
+        with patch("shutil.which", return_value=None):
+            self.assertEqual(t.services(self.s)["background"][0], "swaybg")
+        with patch("shutil.which", return_value="/usr/bin/mpvpaper"):
+            command = t.services(self.s)["background"]
+            self.assertEqual(command[0], "mpvpaper")
+            self.assertIn("no-audio", command[2])
+            self.assertEqual(command[-1], str(atlas.external_path(k)))
+
+    def test_retired(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.s["themes"]["Lagoon"]["wall"] = "Cloud Sea"
+            (Path(tmp) / "settings.json").write_text(json.dumps(self.s))
+            self.assertEqual(t.state(Path(tmp))["themes"]["Lagoon"]["wall"], "Coast")
+
     def test_collection(self):
         import gallery, atlas, hashlib
 
-        self.assertEqual(len(d.WALLS), 104)
-        self.assertEqual(len(set(d.WALLS)), 104)
+        self.assertEqual(len(d.WALLS), 84)
+        self.assertEqual(len(set(d.WALLS)), 84)
         self.assertTrue(set(d.WALLS) <= set(gallery.inventory(t)))
         seen = set()
         for name in d.WALLS:
@@ -504,8 +611,13 @@ class TestTide(unittest.TestCase):
             digest = hashlib.sha256(pic.constBits()).digest()
             self.assertNotIn(digest, seen, name)
             seen.add(digest)
-        for key in atlas.EXTRA:
-            self.assertIn(key + ".webp", t.ASSETS)
+        for path in atlas.BUILTIN.values():
+            self.assertIn(path, t.ASSETS)
+        for folder in atlas.FOLDERS:
+            self.assertEqual(
+                sum(atlas.group(k) == folder for k in d.WALLS),
+                6 if folder.startswith("Asterwake/") else 10,
+            )
         with self.assertRaises(ValueError):
             t.wall("../../.config")
 
@@ -534,14 +646,14 @@ class TestTide(unittest.TestCase):
         import gallery
 
         view = gallery.Carousel(t, self.s, True)
-        view.group_by("Alpine")
+        view.group_by("Asterwake/Coast")
         self.assertEqual(len(view.items), 6)
         view.move_by(-1)
-        self.assertEqual(view.selected, "Cloud Sea")
+        self.assertEqual(view.selected, "Summer Ferry")
         view.favorite()
         other = gallery.Carousel(t, self.s, True)
         other.group_by("Favorites")
-        self.assertEqual(other.items, ["Cloud Sea"])
+        self.assertEqual(other.items, ["Summer Ferry"])
         other.favorite()
         self.assertEqual(other.group, "All")
         self.assertEqual(self.s["themes"]["Lagoon"]["wall"], "Coast")

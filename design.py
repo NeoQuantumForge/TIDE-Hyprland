@@ -87,7 +87,7 @@ EXTRAS = {
     "SUPER+F7": ("Panel switches", "panel"),
     "SUPER+F8": ("Toggle new window mode", "mode"),
 }
-WALLS = (*atlas.BASE, *atlas.EXTRA, *atlas.INDEX)
+WALLS = tuple(atlas.BUILTIN)
 KEYS = {
     "SUPER+O": "Pin an image file",
     "SUPER+SHIFT+O": "Pin clipboard image",
@@ -211,7 +211,11 @@ def validate(s):
         for k in ("accent", "base", "text"):
             if not re.fullmatch("[0-9a-fA-F]{6}", p[k]):
                 raise ValueError("Invalid color")
-        if p["wall"] not in WALLS and not re.fullmatch("[a-f0-9]{64}", p["wall"]):
+        if (
+            p["wall"] not in WALLS
+            and p["wall"] not in atlas.EXTERNAL
+            and not re.fullmatch("[a-f0-9]{64}", p["wall"])
+        ):
             raise ValueError("Invalid wallpaper")
     if s["theme"] not in THEMES or not re.fullmatch(
         r"[a-z]{2,8}(,[a-z]{2,8}){0,3}", s["keyboard"]

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 packages=(
-  python python-psutil pyside6 qt6-wayland qt6-imageformats qt6-svg hyprland waybar swaybg kitty
+  ffmpeg python python-psutil pyside6 qt6-wayland qt6-imageformats qt6-svg hyprland waybar swaybg kitty
   rofi mako hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland
   xdg-desktop-portal-gtk xorg-xwayland thunar firefox grim slurp wl-clipboard
   ttf-jetbrains-mono-nerd noto-fonts-emoji papirus-icon-theme libnotify
@@ -11,13 +11,15 @@ packages=(
   brightnessctl cava fastfetch xdg-utils procps-ng dbus glib2
 )
 fetch=0
+collections=0
 activate=()
 for flag in "$@"; do
     case "$flag" in
+        --collections) collections=1 ;;
         --packages) fetch=1 ;;
         --activate) activate=(--activate) ;;
         --list) printf '%s\n' "${packages[@]}"; exit 0 ;;
-        *) echo "Usage: bash install.sh [--packages] [--activate] [--list]" >&2; exit 2 ;;
+        *) echo "Usage: bash install.sh [--packages] [--collections] [--activate] [--list]" >&2; exit 2 ;;
     esac
 done
 if ((EUID==0)); then echo "Use a normal user. Only pacman requires sudo." >&2;exit 1;fi
@@ -33,3 +35,5 @@ for tool in Hyprland start-hyprland hyprctl kitty waybar rofi swaybg hyprlock hy
     command -v "$tool" >/dev/null || { echo "Missing $tool. Run with --packages." >&2; exit 1; }
 done
 python3 -Es tide.py install "${activate[@]}"
+
+if ((collections)); then python3 -Es collections_sync.py; fi

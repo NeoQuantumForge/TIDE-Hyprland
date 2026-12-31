@@ -30,8 +30,9 @@ ASSETS = (
     "monitor.py",
     "gallery.py",
     "atlas.py",
-    *(w + ".png" for w in atlas.BASE),
-    *(w + ".webp" for w in atlas.EXTRA),
+    "sources.json",
+    "collections_sync.py",
+    *atlas.BUILTIN.values(),
 )
 
 
@@ -76,36 +77,60 @@ def state(folder=LIVE):
         s["flags"].setdefault(flag, value)
     for name, preset in d.THEMES.items():
         s["themes"].setdefault(name, preset.copy())
+    for name, profile in s["themes"].items():
+        key = profile["wall"]
+        if key in RETIRED or (
+            key in atlas.EXTERNAL and not atlas.external_path(key).is_file()
+        ):
+            profile["wall"] = d.THEMES[name]["wall"]
     d.validate(s)
     return s
 
 
-def wall(name, source=HERE):
-    if name in atlas.BASE:
-        return source / (name + ".png")
-    if name in atlas.EXTRA or name in atlas.INDEX:
-        from PySide6.QtGui import QImage
+# Migrate old profile choices while preserving private imports and user colors.
+RETIRED = set(
+    """Abyss|After Hours|Alpenglow|Arcade|Atrium|Autumn Press|Axis|Backplane|Balance|Bauhaus|Black Spruce|Blue Door|Bubblegum|Cassette|Clay Sea|Cloud Sea|Cold Creek|Copper Veins|Courtyard|Crossbar|Datapath|Daydream|Driftwood|Dune Walker|Eclipse|Eucalyptus|Far Orbit|Fireflies|First Light|First Snow|Flying Foam|Fog Bank|Fresh Air|Gates|Ghost Town|Glass District|Harmonics|Helios|High Line|High Tide|Hypnosis|Ice Giant|Indigo Fern|Ink Peak|Ivory Wind|Laser Lake|Last Sail|Lava Bed|Lightkeeper|Lime Sky|Lunar Dust|Magnetic|Marble|Mercury|Mesa|Midnight Garden|Mirage|Moon Sand|Neon Rain|Night Ferry|Night Pines|North Star|Obscura|Obsidian|Olive Branch|Opal|Outrun|Paper Cut|Photon|Polar Night|Portico|Red Summit|Ribbon Lake|Roman Sun|Saffron|Signal Hill|Silica|Silk Road|Silver Lake|Solar Storm|Solitude|Sonar|Strata|Sunset Drive|The Steps|Twin Suns|Undertow|Violet Grid|White Valley|Wild Mint|Winter Lights|Zenith|Zero Day""".split(
+        "|"
+    )
+)
 
-        directory = ROOT / "prints-v1"
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        path = directory / (name + ".png")
-        if not path.is_file():
-            image = (
-                atlas.paint(name)
-                if name in atlas.INDEX
-                else QImage(str(source / (name + ".webp")))
-            )
-            temp = directory / (uuid4().hex + ".png")
-            try:
-                if image.isNull() or not image.save(str(temp), "PNG", 80):
-                    raise OSError("Could not render " + name)
-                temp.replace(path)
-            finally:
-                temp.unlink(missing_ok=True)
-        return path
+
+def raw_wall(name, source=HERE):
+    if name in atlas.BUILTIN:
+        return source / atlas.BUILTIN[name]
+    if name in atlas.EXTERNAL:
+        return (
+            atlas.still(name)
+            if atlas.movie(name) or atlas.still(name).is_file()
+            else atlas.external_path(name)
+        )
     if not re.fullmatch("[a-f0-9]{64}", name):
         raise ValueError("Unknown wallpaper")
     return ROOT / "images" / (name + ".png")
+
+
+def wall(name, source=HERE):
+    original = raw_wall(name, source)
+    if original.suffix.lower() == ".png":
+        return original
+    from PySide6.QtGui import QImageReader
+
+    directory = ROOT / "wall-cache"
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    slug = atlas.EXTERNAL[name][3] if name in atlas.EXTERNAL else name
+    path = directory / (slug + ".png")
+    if not path.is_file():
+        reader = QImageReader(str(original))
+        reader.setAutoTransform(True)
+        image = reader.read()
+        temp = directory / (uuid4().hex + ".png")
+        try:
+            if image.isNull() or not image.save(str(temp), "PNG", 80):
+                raise OSError("Cannot decode " + atlas.title(name))
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+    return path
 
 
 def check(file):
@@ -256,6 +281,7 @@ def install(activate=False):
     dest = Path.home() / ".local/share/tide" / uuid4().hex
     dest.mkdir(parents=True)
     for item in ASSETS:
+        (dest / item).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE / item, dest / item)
     # Reference the installed copy of the wallpapers, independent of the checkout.
     apply(s, refresh=False, source=dest)
@@ -383,6 +409,15 @@ def services(s):
         "notifications": ["mako", "-c", LIVE / "mako.conf"],
         "idle": ["hypridle", "-c", LIVE / "idle.conf"],
     }
+    key = s["themes"][s["theme"]]["wall"]
+    if atlas.movie(key) and shutil.which("mpvpaper"):
+        commands["background"] = [
+            "mpvpaper",
+            "-o",
+            "no-audio loop-file=inf no-config panscan=1.0",
+            "*",
+            str(atlas.external_path(key)),
+        ]
     bar = d.panel_config(s)
     if not s["flags"]["Show panel"] or not any(
         bar["modules-" + pos] for pos in ("left", "center", "right")
@@ -549,6 +584,10 @@ def main(argv):
                     + ("float" if s["flags"]["Float new apps"] else "tile"),
                 ]
             )
+    elif action == "sync":
+        import collections_sync
+
+        raise SystemExit(collections_sync.run(args))
     elif action == "gallery":
         import gallery
 

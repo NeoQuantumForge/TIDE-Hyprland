@@ -20,12 +20,11 @@ import atlas
 
 
 def preview(core, name, width):
-    if name in atlas.INDEX:
-        return atlas.paint(name, width)
-    path = core.HERE / (name + ".webp") if name in atlas.EXTRA else core.wall(name)
+    path = core.raw_wall(name)
     reader = QImageReader(str(path))
+    reader.setAutoTransform(True)
     size = reader.size()
-    if not size.isValid() or size.width() * size.height() > 40_000_000:
+    if not size.isValid() or size.width() * size.height() > 60_000_000:
         return QImage()
     if size.width() > width:
         reader.setScaledSize(
@@ -35,12 +34,13 @@ def preview(core, name, width):
 
 
 def inventory(core):
-    # Interleave the prints so adjacent selections explore different styles.
-    entries = {**atlas.BASE, **atlas.EXTRA}
-    for i in range(6):
-        for name, (group, n) in atlas.INDEX.items():
-            if i == n:
-                entries[name] = group
+    entries = {k: atlas.group(k) for k in atlas.BUILTIN}
+    for k in sorted(
+        atlas.EXTERNAL,
+        key=lambda k: (atlas.group(k).casefold(), atlas.title(k).casefold()),
+    ):
+        if atlas.external_path(k).is_file() and core.raw_wall(k).is_file():
+            entries[k] = atlas.group(k)
     for item in sorted((core.ROOT / "images").glob("*.png")):
         if re.fullmatch("[0-9a-f]{64}", item.stem) and item.is_file():
             entries[item.stem] = "Imported"
@@ -72,15 +72,16 @@ class Carousel(QDialog):
             )
         except (OSError, ValueError):
             self.stars = set()
-        self.groups = ["All", *sorted(set(self.all.values())), "Favorites"]
-        self.group = "All"
-        self.items = list(self.all)
+        self.groups = list(dict.fromkeys(self.all.values()))
+        self.group = self.all.get(self.original, self.groups[0])
+        self.items = [k for k in self.all if self.all[k] == self.group]
+        self.positions = {}
         self.clean = False
         self.message = ""
         self.targets = []
         self.last_mouse = None
         self.wheel_delta = 0
-        self.thumb = {}
+        self.thumb = OrderedDict()
         self.cache = OrderedDict()
         self.queue = []
         self.preload = QTimer(self)
@@ -100,7 +101,10 @@ class Carousel(QDialog):
         self.idle.stop()
         self.selected = name
         self.index = self.items.index(name)
+        self.positions[self.group] = name
         self.message = ""
+        while len(self.thumb) > 40:
+            self.thumb.popitem(last=False)
         if name not in self.cache:
             self.cache[name] = preview(
                 self.core, name, min(2560, max(1280, self.screen().size().width()))
@@ -112,18 +116,21 @@ class Carousel(QDialog):
         if self.image.isNull():
             self.message = "Image unavailable   ·   Choose another"
         else:
-            self.thumb[name] = self.image.scaledToWidth(456, Qt.SmoothTransformation)
+            self.thumb[name] = self.image.scaled(
+                456, 720, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
+            self.thumb.move_to_end(name)
             if not self.studio and self.saved != name:
                 self.idle.start(700)
         self.queue = [
             key
-            for n in range(1, 10)
+            for n in range(1, min(len(self.items), 6))
             for offset in (n, -n)
             if (key := self.items[(self.anchor + offset) % len(self.items)])
             not in self.thumb
         ]
         self.preload.start(5)
-        title = name if self.all[name] != "Imported" else "Imported " + name[:8]
+        title = atlas.title(name)
         self.setAccessibleName(
             f"{title}, {self.all[name]}, {self.index + 1} of {len(self.items)}"
         )
@@ -158,11 +165,20 @@ class Carousel(QDialog):
             return
         self.group = group
         self.items = subset
-        self.select(self.selected if self.selected in subset else subset[0])
+        previous = self.positions.get(group)
+        self.select(
+            self.selected
+            if self.selected in subset
+            else previous
+            if previous in subset
+            else subset[0]
+        )
 
     def cycle_group(self, direction):
-        groups = [x for x in self.groups if self.stars or x != "Favorites"]
-        self.group_by(groups[(groups.index(self.group) + direction) % len(groups)])
+        current = self.all[self.selected]
+        self.group_by(
+            self.groups[(self.groups.index(current) + direction) % len(self.groups)]
+        )
 
     def favorite(self):
         updated = self.stars ^ {self.selected}
@@ -241,6 +257,17 @@ class Carousel(QDialog):
             self.group_by("All" if self.group == "Favorites" else "Favorites")
         elif k == Qt.Key_A:
             self.group_by("All")
+        elif k == Qt.Key_D:
+            target = atlas.counterpart(self.selected)
+            if target in self.all:
+                folder = self.all[target]
+                self.positions[folder] = target
+                self.group_by(folder)
+            else:
+                self.message = (
+                    "Install both JaKooLit Dynamic folders to switch paired scenes"
+                )
+                self.update()
         elif k == Qt.Key_R and len(self.items) > 1:
             self.select(choice([n for n in self.items if n != self.selected]))
         elif k == Qt.Key_Space:
@@ -330,15 +357,7 @@ class Carousel(QDialog):
         fit = self.s["choices"]["Wallpaper fit"]
         if fit in ("tile", "center") and not self.image.isNull():
             # Match the native dimensions for these two modes.
-            if self.selected in atlas.INDEX:
-                sz = QSize(3840, 2160)
-            else:
-                path = (
-                    self.core.HERE / (self.selected + ".webp")
-                    if self.selected in atlas.EXTRA
-                    else self.core.wall(self.selected)
-                )
-                sz = QImageReader(str(path)).size()
+            sz = QImageReader(str(self.core.raw_wall(self.selected))).size()
             if sz.isValid() and min(sz.width(), sz.height()) > 0:
                 if fit == "tile":
                     from PySide6.QtGui import QPixmap
@@ -361,10 +380,14 @@ class Carousel(QDialog):
             font.setBold(bold)
             p.setFont(font)
             p.setPen(QColor(color))
-            p.drawText(rect, Qt.AlignCenter, content)
+            p.drawText(
+                rect,
+                Qt.AlignCenter,
+                p.fontMetrics().elidedText(content, Qt.ElideMiddle, int(rect.width())),
+            )
 
-        def pill(rect, color=QColor(8, 16, 24, 221), radius=19):
-            p.setPen(Qt.NoPen)
+        def pill(rect, color=QColor(9, 19, 26, 194), radius=11):
+            p.setPen(Qt.NoPen if radius == 13 else QPen(QColor(238, 255, 255, 46), 1))
             p.setBrush(color)
             p.drawRoundedRect(rect, radius, radius)
 
@@ -372,50 +395,61 @@ class Carousel(QDialog):
             self.targets.append((rect, key))
 
         shade = QLinearGradient(0, 0, 0, h)
-        for pos, a in [(0, 65), (0.28, 0), (0.64, 15), (1, 110)]:
-            shade.setColorAt(pos, QColor(4, 12, 22, a))
+        for pos, a in [(0, 84), (0.46, 95), (1, 122)]:
+            shade.setColorAt(pos, QColor(3, 13, 22, a))
         p.fillRect(self.rect(), shade)
-        box = QRectF(center - 149, 26, 298, 42)
+        scale = min(1.55, min(w / 1300, h / 756))
+        mid = h * 0.5
+        n = len(self.items)
+        bw = min(w - 16, max(211, len(self.group) * 9 + 140))
+        box = QRectF(center - bw / 2, max(5, mid - 171 * scale - 42), bw, 42)
         pill(box)
-        text(box.adjusted(39, 0, -83, 0), self.group, 14, "white", True)
+        text(
+            box.adjusted(36, 0, -76, 0),
+            self.group.replace("/", "  /  "),
+            14,
+            "#f3fcff",
+            True,
+        )
         for offset, sign, key in [
             (0, "‹", "-"),
-            (210, "›", "+"),
-            (252, "★" if self.group == "Favorites" else "☆", "?"),
+            (bw - 80, "›", "+"),
+            (bw - 40, "★" if self.selected in self.stars else "☆", "*"),
         ]:
-            b = QRectF(box.x() + offset, 26, 42, 42)
-            text(b, sign, 22, self.accent)
+            b = QRectF(box.x() + offset, box.y(), 40, 42)
+            text(
+                b,
+                sign,
+                22,
+                "#ffdf85" if key == "*" and self.selected in self.stars else "#e0f4f6",
+            )
             target(b, key)
-        scale = min(1.2, max(0.64, min(w / 1410, h / 830)))
-        mid = h * 0.54
-        n = len(self.items)
-        limit = min(9, n // 2)
-
-        def side(j):
-            return (138 - 8 * min(6, j), 218 - 17 * min(7, j))
-
-        left = center - 76 * scale
-        right = center + 76 * scale
-        slots = [(0, QRectF(left, mid - 122 * scale, 152 * scale, 244 * scale))]
-        for j in range(1, limit + 1):
-            cw, ch = side(j)
-            cw *= scale
-            ch *= scale
-            left -= cw + 7 * scale
-            right += 7 * scale
-            if 2 * j != n:
-                slots.append((-j, QRectF(left, mid - ch / 2, cw, ch)))
-            slots.append((j, QRectF(right, mid - ch / 2, cw, ch)))
-            right += cw
-        for step, rect in reversed(slots):
+        slots = []
+        limit = 1 if n == 2 else min(4, (n - 1) // 2)
+        for j in range(-limit, limit + 1):
+            if j < 0 and (-j) * 2 == n:
+                continue
+            index = abs(j)
+            dx = [0, 145, 265, 377, 475][index]
+            cw = [192, 174, 166, 152, 142][index] * scale
+            ch = [284, 247, 223, 204, 188][index] * scale
+            x = center + (dx if j > 0 else -dx) * scale
+            slots.append((j, QRectF(x - cw / 2, mid - ch / 2, cw, ch)))
+        slots.sort(key=lambda pair: -abs(pair[0]))
+        for step, rect in slots:
             if rect.right() < 0 or rect.left() > w:
                 continue
             name = self.items[(self.anchor + step) % len(self.items)]
             active = name == self.selected
             if active and step:
-                rect = QRectF(rect.left(), mid - 122 * scale, rect.width(), 244 * scale)
+                rect = QRectF(rect.left(), mid - 142 * scale, rect.width(), 284 * scale)
             pic = self.thumb.get(name)
-            pill(rect.translated(0, 5), QColor(0, 0, 0, 78), 9)
+            for spread in (11, 7, 4, 1):
+                pill(
+                    rect.adjusted(-spread, 2 - spread, spread, 5 + spread),
+                    QColor(0, 5, 14, 21),
+                    13,
+                )
             path = QPainterPath()
             path.addRoundedRect(rect, 9, 9)
             p.save()
@@ -433,37 +467,30 @@ class Carousel(QDialog):
             p.setBrush(Qt.NoBrush)
             p.setPen(
                 QPen(
-                    self.accent if active else QColor(255, 255, 255, 56),
+                    QColor("#adfbff") if active else QColor(255, 255, 255, 92),
                     3 if active else 1,
                 )
             )
             p.drawPath(path)
             target(rect, name)
-        title = (
-            self.selected
-            if self.all[self.selected] != "Imported"
-            else "Imported " + self.selected[:8]
-        )
-        info = QRectF(center - 178, mid + 122 * scale + 18, 356, 62)
-        pill(info, radius=15)
-        text(info.adjusted(40, 5, -40, -29), title, 17, "white", True)
-        text(
-            info.adjusted(20, 31, -20, -5),
-            f"{self.all[self.selected]}     /     {self.index + 1:02} of {n:02}",
-            12,
-            self.accent,
-        )
-        fav = QRectF(info.right() - 49, info.top() + 10, 40, 40)
-        text(fav, "★" if self.selected in self.stars else "☆", 23, self.accent)
-        target(fav, "*")
-        hint = "← →   Browse      ↑ ↓   Genre      F   Star      G   Favorites      R   Shuffle      Space   Hide      Enter   Keep      Esc   Undo"
-        if w < 840:
-            hint = "← →  Browse    ↑ ↓  Genre    F  Star    Space  Hide    Enter  Keep    Esc  Undo"
+        title = atlas.title(self.selected)
+        label = f"{title}   ·   {self.all[self.selected]}   /   {self.index + 1:02} of {n:02}"
+        bw = min(w - 20, max(244, len(label) * 8 + 28))
+        info = QRectF(center - bw / 2, mid + 166 * scale, bw, 42)
+        pill(info)
+        text(info.adjusted(10, 0, -10, 0), label, 14)
+        hint = "← →   Browse       ↑ ↓   Folder       F   Star       R   Shuffle       Enter   Keep       Esc   Undo"
+        if w < 650:
+            hint = "← → Browse    ↑ ↓ Folder    F Star    Enter Keep    Esc Undo"
+        if self.all[self.selected].startswith("JaKooLit/Dynamic") and w > 650:
+            hint = "← → Browse     ↑ ↓ Folder     D Light / Dark     F Star     Enter Keep     Esc Undo"
         if self.message:
             hint = self.message
-        footer = QRectF(center - min(w - 20, 850) / 2, h - 62, min(w - 20, 850), 36)
-        pill(footer)
-        text(footer, hint, 12 if w > 570 else 10)
+        bw = min(w - 16, 630)
+        footer = QRectF(center - bw / 2, h - 66, bw, 42)
+        if footer.y() > info.bottom() + 3 or self.message:
+            pill(footer)
+            text(footer.adjusted(6, 0, -6, 0), hint, 13 if w > 620 else 10)
 
 
 def run(core):
