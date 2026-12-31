@@ -2,6 +2,33 @@
 
 A keyboard-first Wayland desktop with floating Waybar islands, transparent Kitty terminals and a native Qt studio. Pick a scene, record a shortcut, launch a group of apps, or keep a reference image over your work.
 
+![TIDE wallpaper carousel with the Ronin scene, captured from the app in offscreen Qt](carousel.webp)
+
+## 104 wallpapers • Super + Alt + W
+
+Move the pointer over a card, scroll, or use **← / →**. The background fills the screen as you browse. Stop on a scene for 0.7 seconds and TIDE saves it to the active profile. The running session manager updates the desktop on its next poll. Press **Enter** or click the selected card to save immediately and close. **Esc** or right-click restores the scene you started with. If you have a custom shortcut on this combination, it wins. Run `~/.local/bin/tide gallery` instead.
+
+| Key | Action |
+|---|---|
+| ↑ / ↓ | Switch categories |
+| F / G | Star or unstar the current scene / show favorites |
+| A / R | Show all / pick another at random |
+| Space | Hide or restore the strip for an unobstructed preview |
+| Home / End | First or last scene in the current selection |
+
+The collection has 96 original vector designs drawn locally at 3840 × 2160 on first use. Explore Alpine, Cosmos, City, Dunes, Synthwave, Botanical, Ocean, Minimal, Flow, Forest, Architecture, Circuit, Aurora, Topography, Glass and Monochrome. Eight AI-generated images include anime scenes, a photographic-style Mediterranean coast and koi. The art is bundled or rendered locally. No wallpaper service, runtime downloads or AI account needed.
+
+<details>
+<summary>See all 96 vector wallpapers by category</summary>
+
+![Six wallpapers per row in the order of categories listed above](prints.webp)
+
+</details>
+
+Rendered PNG files stay under `~/.config/tide/prints-v1`. Favorites stay in `~/.config/tide/favorites.json`. Imported pictures are also available in the carousel. The picker previews one screen. The saved background is shared across outputs. Only the background service needs to restart for a wallpaper change.
+
+In **Super + I → Appearance → Browse**, selection is staged with your other Studio edits. Use **Apply changes** to save them together. Favorites are independent. Reopen Studio if another window changed your profile.
+
 ![TIDE Studio appearance page, captured in an offscreen Qt session](preview.png)
 
 | Coast | Orbit |
@@ -10,7 +37,7 @@ A keyboard-first Wayland desktop with floating Waybar islands, transparent Kitty
 | **Rain** | **Shrine** |
 | ![Anime station after rain](Rain.png) | ![Traveler and fox](Shrine.png) |
 
-## Panel & windows · TIDE 1.2
+## Panel & windows · TIDE 1.3
 
 **Super + F7** opens all panel and window switches in Studio. Make your choices, click **Preview desktop**, press Esc to return, then **Apply changes**. Space toggles the Quick settings example in the preview. The preview uses your chosen wallpaper and illustrative app icons and readings. The real panel reads Waybar and device data. **Super + I** still opens Studio if you hide the entire panel.
 
@@ -42,7 +69,7 @@ You can also run `~/.local/bin/tide monitor ram`. Substitute `cpu`, `disk` or `n
 
 ### Update
 
-For an update from 1.0 or 1.1, install the new python-psutil dependency with the package option below. First, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
+For an update from 1.0–1.2, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
 
 ~~~bash
 git pull --ff-only
@@ -53,12 +80,11 @@ bash install.sh --packages
 
 Use a working Arch Linux x86_64 installation with a normal user, sudo, working graphics drivers, network access, systemd user session and default XDG paths. This sets up a desktop on an installed system. It leaves your disk layout, bootloader, display manager and GPU drivers alone.
 
-From a TTY outside Hyprland, use the GitHub account that has access to this private repository. Skip the auth command if already logged in.
+From a TTY outside Hyprland, run the following as your normal user.
 
 ```bash
-sudo pacman -Syu --needed git github-cli
-gh auth login
-gh repo clone NeoQuantumForge/TIDE-Hyprland
+sudo pacman -Syu --needed git
+git clone https://github.com/NeoQuantumForge/TIDE-Hyprland.git
 cd TIDE-Hyprland
 bash install.sh --packages
 ```
@@ -105,6 +131,7 @@ Open as many references as you need. Pins are temporary and visible during scree
 | Super + Space / Tab | Launcher / window switcher |
 | Super + W / Shift + Super + W | Cycle profiles / choose a profile |
 | Super + F6 / F7 / F8 / F9 | Quick settings / panel switches / window mode / resource monitor |
+| Super + Alt + W | Live wallpaper carousel |
 | Super + F5 | Import a wallpaper, then apply |
 | Super + F2 / F3 / F4 | System info / audio spectrum / clock |
 | Super + S | Screenshot of a region to clipboard |
@@ -121,7 +148,7 @@ Three-finger horizontal swipe changes workspace. Hardware keys handle volume, mu
 
 ## Make it yours
 
-- **Appearance** has 16 palettes, four original AI-generated scenes and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
+- **Appearance** has 16 palettes, 104 wallpapers and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
 - **Window layout** controls gaps, borders, rounding, master or dwindle tiling, blur, animation, natural scrolling, wallpaper fit, panel placement, opacity and type size. Open a new TIDE terminal to pick up Kitty changes. Existing apps keep their own themes.
 - **Session** controls widgets, time format, keyboard layouts and idle lock delay. The default is US English and ten minutes. For several layouts, enter valid XKB codes such as `us,pk` and switch with Alt + Shift.
 - Theme changes regenerate Waybar, Kitty, Rofi, Mako, CAVA, Hyprlock, Hypridle and Hyprland settings. The session manager refreshes its background, panel, notifications and idle processes. Reopen existing spectrum widgets. Quiet mode resets when Mako restarts.
@@ -143,7 +170,7 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 ## Verification scope
 
-Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 26 tests cover resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 31 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
 
 Linux readings were checked against /proc/meminfo, /proc/stat, df and /proc/net/dev with local loopback traffic. Check real adapters, thermal sensors and storage I/O on your Arch hardware.
 

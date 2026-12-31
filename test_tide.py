@@ -199,6 +199,10 @@ class TestTide(unittest.TestCase):
     def test_image_controls(self):
         for name in d.WALLS:
             pic = pinboard.read(t.wall(name))
+            import atlas
+
+            if name in atlas.INDEX:
+                self.assertEqual((pic.width(), pic.height()), (3840, 2160))
             pin = pinboard.Pin(pic)
             pin.show()
             APP.processEvents()
@@ -484,6 +488,100 @@ class TestTide(unittest.TestCase):
         finally:
             w.close()
         self.assertFalse(w.feed.timer.isActive())
+
+    def test_collection(self):
+        import gallery, atlas, hashlib
+
+        self.assertEqual(len(d.WALLS), 104)
+        self.assertEqual(len(set(d.WALLS)), 104)
+        self.assertTrue(set(d.WALLS) <= set(gallery.inventory(t)))
+        seen = set()
+        for name in d.WALLS:
+            self.s["themes"][self.s["theme"]]["wall"] = name
+            d.validate(self.s)
+            pic = gallery.preview(t, name, 240)
+            self.assertFalse(pic.isNull(), name)
+            digest = hashlib.sha256(pic.constBits()).digest()
+            self.assertNotIn(digest, seen, name)
+            seen.add(digest)
+        for key in atlas.EXTRA:
+            self.assertIn(key + ".webp", t.ASSETS)
+        with self.assertRaises(ValueError):
+            t.wall("../../.config")
+
+    def test_carousel_persist_undo(self):
+        import gallery
+
+        t.apply(self.s)
+        view = gallery.Carousel(t, t.state())
+        view.show()
+        QTest.keyClick(view, Qt.Key_Right)
+        self.assertEqual(view.selected, "Orbit")
+        self.assertTrue(view.idle.isActive())
+        QTest.qWait(1150)
+        self.assertEqual(t.state()["themes"]["Lagoon"]["wall"], "Orbit")
+        self.assertTrue(t.wall_only(self.s, t.state()))
+        QTest.keyClick(view, Qt.Key_Escape)
+        self.assertEqual(t.state()["themes"]["Lagoon"]["wall"], "Coast")
+        view = gallery.Carousel(t, t.state())
+        view.select("Saturn Rise")
+        view.accept()
+        self.assertEqual(t.state()["themes"]["Lagoon"]["wall"], "Saturn Rise")
+        self.assertEqual((t.LIVE / "wall.png").resolve(), t.wall("Saturn Rise"))
+        self.assertEqual(t.state()["themes"]["Shrine"], self.s["themes"]["Shrine"])
+
+    def test_carousel_favorites(self):
+        import gallery
+
+        view = gallery.Carousel(t, self.s, True)
+        view.group_by("Alpine")
+        self.assertEqual(len(view.items), 6)
+        view.move_by(-1)
+        self.assertEqual(view.selected, "Cloud Sea")
+        view.favorite()
+        other = gallery.Carousel(t, self.s, True)
+        other.group_by("Favorites")
+        self.assertEqual(other.items, ["Cloud Sea"])
+        other.favorite()
+        self.assertEqual(other.group, "All")
+        self.assertEqual(self.s["themes"]["Lagoon"]["wall"], "Coast")
+        view.reject()
+        other.reject()
+
+    def test_carousel_hover(self):
+        import gallery
+
+        c = gallery.Carousel(t, self.s, True)
+        c.resize(1366, 768)
+        c.show()
+        APP.processEvents()
+        c.grab()
+        pos = next(rect.center().toPoint() for rect, k in c.targets if k == "Rain")
+        QTest.mouseMove(c, pos)
+        APP.processEvents()
+        c.grab()
+        self.assertEqual(c.selected, "Rain")
+        self.assertEqual(c.hit(pos), "Rain")
+        QTest.keyClick(c, Qt.Key_Space)
+        self.assertTrue(c.clean)
+        QTest.keyClick(c, Qt.Key_Return)
+        self.assertEqual(c.result(), 1)
+        self.assertEqual(self.s["themes"]["Lagoon"]["wall"], "Coast")
+
+    def test_carousel_guard(self):
+        import gallery
+
+        self.assertIn('tide" gallery', d.lua(self.s))
+        self.s["combos"][0]["key"] = "SUPER+ALT+W"
+        self.assertNotIn('tide" gallery', d.lua(self.s))
+        t.apply(self.s)
+        c = gallery.Carousel(t, t.state())
+        c.select("Orbit")
+        self.s["theme"] = "Launch"
+        t.apply(self.s)
+        self.assertFalse(c.persist())
+        self.assertEqual(t.state()["theme"], "Launch")
+        c.reject()
 
 
 if __name__ == "__main__":

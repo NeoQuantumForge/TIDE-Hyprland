@@ -439,7 +439,7 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   1.2", "note"))
+        nav.addWidget(label("  Desktop studio   1.3", "note"))
         self.go(page)
         self.preview()
 
@@ -473,7 +473,22 @@ class Studio(QWidget):
         self.walls.activated.connect(
             lambda index: self.set_wall(self.walls.itemData(index))
         )
-        v.addLayout(row(self.walls, button("+  Import wallpaper", self.pick)))
+        self.walls.setMaxVisibleItems(12)
+        v.addLayout(
+            row(
+                self.walls,
+                button("Browse", self.browse),
+                button("+  Import wallpaper", self.pick),
+            )
+        )
+
+    def browse(self):
+        from gallery import Carousel
+
+        view = Carousel(self.core, self.s, studio=True)
+        view.showFullScreen()
+        if view.exec():
+            self.set_wall(view.selected)
 
     def preview(self):
         n = self.s["theme"]
@@ -481,7 +496,9 @@ class Studio(QWidget):
         self.tag.setText(n.upper() + "    /    #" + p["accent"].upper())
         self.setStyleSheet(stylesheet("#" + p["accent"]))
         self.pic.title = p["wall"] if len(p["wall"]) < 20 else "Imported"
-        self.pic.image = QPixmap(str(self.core.wall(p["wall"])))
+        from gallery import preview
+
+        self.pic.image = QPixmap.fromImage(preview(self.core, p["wall"], 960))
         self.pic.update()
         for k, b in self.swatches.items():
             pal = self.s["themes"][k]

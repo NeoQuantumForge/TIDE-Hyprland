@@ -1,5 +1,6 @@
 """TIDE • desktop generator. Only validated keys, IDs and scalar settings reach Lua."""
 
+import atlas
 import json
 import re
 import shlex
@@ -80,12 +81,13 @@ PANEL_GROUPS = (
 )
 PANEL_FLAGS = ("Show panel",) + tuple(k for _, group in PANEL_GROUPS for k in group)
 EXTRAS = {
+    "SUPER+ALT+W": ("Wallpaper carousel", "gallery"),
     "SUPER+F9": ("Resource monitor", "monitor"),
     "SUPER+F6": ("Quick settings", "control"),
     "SUPER+F7": ("Panel switches", "panel"),
     "SUPER+F8": ("Toggle new window mode", "mode"),
 }
-WALLS = ("Coast", "Orbit", "Rain", "Shrine")
+WALLS = (*atlas.BASE, *atlas.EXTRA, *atlas.INDEX)
 KEYS = {
     "SUPER+O": "Pin an image file",
     "SUPER+SHIFT+O": "Pin clipboard image",
@@ -113,7 +115,7 @@ KEYS = {
     "SUPER+F2": "System card",
     "SUPER+F3": "Spectrum",
     "SUPER+F4": "Clock",
-    "SUPER+F5": "Wallpaper picker",
+    "SUPER+F5": "Import a wallpaper",
 }
 DIRECTIONS = ("LEFT", "RIGHT", "UP", "DOWN")
 RESERVED = (
@@ -209,7 +211,7 @@ def validate(s):
         for k in ("accent", "base", "text"):
             if not re.fullmatch("[0-9a-fA-F]{6}", p[k]):
                 raise ValueError("Invalid color")
-        if not re.fullmatch("Coast|Orbit|Rain|Shrine|[a-f0-9]{64}", p["wall"]):
+        if p["wall"] not in WALLS and not re.fullmatch("[a-f0-9]{64}", p["wall"]):
             raise ValueError("Invalid wallpaper")
     if s["theme"] not in THEMES or not re.fullmatch(
         r"[a-z]{2,8}(,[a-z]{2,8}){0,3}", s["keyboard"]

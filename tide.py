@@ -13,6 +13,7 @@ import tempfile
 import time
 from uuid import uuid4
 import design as d
+import atlas
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path.home() / ".config/tide"
@@ -27,7 +28,10 @@ ASSETS = (
     "pinboard.py",
     "panel.py",
     "monitor.py",
-    *(w + ".png" for w in d.WALLS),
+    "gallery.py",
+    "atlas.py",
+    *(w + ".png" for w in atlas.BASE),
+    *(w + ".webp" for w in atlas.EXTRA),
 )
 
 
@@ -77,7 +81,31 @@ def state(folder=LIVE):
 
 
 def wall(name, source=HERE):
-    return (source if name in d.WALLS else ROOT / "images") / (name + ".png")
+    if name in atlas.BASE:
+        return source / (name + ".png")
+    if name in atlas.EXTRA or name in atlas.INDEX:
+        from PySide6.QtGui import QImage
+
+        directory = ROOT / "prints-v1"
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path = directory / (name + ".png")
+        if not path.is_file():
+            image = (
+                atlas.paint(name)
+                if name in atlas.INDEX
+                else QImage(str(source / (name + ".webp")))
+            )
+            temp = directory / (uuid4().hex + ".png")
+            try:
+                if image.isNull() or not image.save(str(temp), "PNG", 80):
+                    raise OSError("Could not render " + name)
+                temp.replace(path)
+            finally:
+                temp.unlink(missing_ok=True)
+        return path
+    if not re.fullmatch("[a-f0-9]{64}", name):
+        raise ValueError("Unknown wallpaper")
+    return ROOT / "images" / (name + ".png")
 
 
 def check(file):
@@ -363,6 +391,18 @@ def services(s):
     return commands
 
 
+def wall_only(before, after):
+    if not before or before.get("theme") != after.get("theme"):
+        return False
+    name = after["theme"]
+    p = before["themes"][name]
+    updated = {**p, "wall": after["themes"][name]["wall"]}
+    return (
+        p != updated
+        and {**before, "themes": {**before["themes"], name: updated}} == after
+    )
+
+
 def supervisor():
     r = runtime()
     if not r:
@@ -396,6 +436,7 @@ def supervisor():
                 child.wait()
 
     current = None
+    previous_settings = None
     try:
         sp.run(
             [
@@ -414,10 +455,14 @@ def supervisor():
                 first = current is None
                 current = LIVE.resolve()
                 s = state()
+                just_wall = wall_only(previous_settings, s)
+                previous_settings = s
                 desired = services(s)
                 if "panel" not in desired:
                     stop("panel")
                 for name, cmd in desired.items():
+                    if just_wall and name != "background" and name in children:
+                        continue
                     stop(name)
                     spawn(name, cmd)
                 if first:
@@ -504,6 +549,10 @@ def main(argv):
                     + ("float" if s["flags"]["Float new apps"] else "tile"),
                 ]
             )
+    elif action == "gallery":
+        import gallery
+
+        gallery.run(sys.modules[__name__])
     elif action == "monitor":
         import monitor
 
@@ -596,7 +645,7 @@ def main(argv):
             print("No active Hyprland session. Live checks unavailable.")
     else:
         raise ValueError(
-            "Use settings, next, theme NAME, undo, restore, doctor, wall, help, clock, info, wave or apps."
+            "Use settings, next, theme NAME, undo, restore, doctor, gallery, wall, help, clock, info, wave or apps."
         )
 
 
