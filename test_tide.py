@@ -226,6 +226,123 @@ class TestTide(unittest.TestCase):
             self.assertIn('workspace="2 silent"', line)
             self.assertNotIn("-V", line)
 
+    def test_three_zones(self):
+        bar = d.panel_config(self.s)
+        self.assertEqual(bar["modules-left"], ["custom/tide", "hyprland/workspaces"])
+        self.assertEqual(bar["modules-center"], ["wlr/taskbar", "clock", "mpris"])
+        self.assertIn("custom/controls", bar["modules-right"])
+        self.assertEqual(bar["wlr/taskbar"]["on-click"], "activate")
+        ws = bar["hyprland/workspaces"]
+        self.assertEqual(ws["persistent-workspaces"], {"*": [1, 2, 3, 4, 5]})
+        self.assertNotIn("ignore-workspaces", ws)
+        self.assertIn("for i=1,5 do hl.workspace_rule", d.lua(self.s))
+        self.assertNotIn("tide-free", d.lua(self.s))
+
+    def test_extra_desktops_and_all_off(self):
+        import re
+
+        self.s["flags"]["Extra desktops"] = False
+        ws = d.panel_config(self.s)["hyprland/workspaces"]
+        self.assertEqual(
+            [i for i in range(1, 11) if re.match(ws["ignore-workspaces"][0], str(i))],
+            [6, 7, 8, 9, 10],
+        )
+        for k in d.PANEL_FLAGS:
+            self.s["flags"][k] = False
+        self.assertNotIn("panel", t.services(self.s))
+        self.assertNotIn("persistent=true", d.lua(self.s))
+        self.assertNotIn("window.drag()", d.lua(self.s))
+        self.assertIn("F7", d.lua(self.s))
+        t.apply(self.s)
+
+    def test_layout_and_switches(self):
+        self.s["flags"]["Float new apps"] = True
+        self.s["choices"]["Panel"] = "Bottom"
+        t.apply(self.s)
+        self.assertIn("tide-free", d.lua(self.s))
+        for k in d.PANEL_FLAGS:
+            with self.subTest(switch=k):
+                self.s["flags"][k] = not self.s["flags"][k]
+                data = d.render(self.s)
+                self.assertEqual(json.loads(data["bar.json"]), d.panel_config(self.s))
+                self.assertIn("SUPER + V", data["desktop.lua"])
+                self.s["flags"][k] = not self.s["flags"][k]
+        with (
+            patch.object(t, "runtime", return_value=None),
+            patch.object(t.shutil, "which", return_value=None),
+        ):
+            t.main(["mode"])
+        self.assertFalse(t.state()["flags"]["Float new apps"])
+
+    def test_legacy_migration(self):
+        folder = home / "legacy"
+        folder.mkdir(exist_ok=True)
+        self.s["flags"] = {k: v for k, v in self.s["flags"].items() if k in d.TOGGLES}
+        self.s["flags"]["Show tray"] = False
+        self.s["combos"][0]["key"] = "SUPER+F6"
+        (folder / "settings.json").write_text(json.dumps(self.s))
+        new = t.state(folder)
+        self.assertTrue(new["flags"]["Running apps"])
+        self.assertFalse(new["flags"]["Show tray"])
+        self.assertEqual(d.lua(new).count("SUPER + F6"), 1)
+
+    def test_panel_ui(self):
+        import panel
+
+        t.apply(self.s)
+        w = studio.Studio(t, 5)
+        w.show()
+        APP.processEvents()
+        self.assertEqual(set(w.switches), set(d.PANEL_FLAGS))
+        for key in ("Network", "Running apps", "Float new apps"):
+            QTest.mouseClick(w.switches[key], Qt.LeftButton)
+        self.assertTrue(w.save())
+        config = d.panel_config(t.state())
+        self.assertNotIn("network", config["modules-right"])
+        self.assertNotIn("wlr/taskbar", config["modules-center"])
+        self.assertIn("tide-free", d.lua(t.state()))
+        with patch.object(
+            panel,
+            "call",
+            side_effect=AssertionError("Preview must not contact devices"),
+        ):
+            v = panel.Desktop(t, w.s)
+            v.show()
+            APP.processEvents()
+            self.assertTrue(v.controls.demo)
+            QTest.keyClick(v, Qt.Key_Space)
+            self.assertFalse(v.controls.isVisible())
+            QTest.keyClick(v, Qt.Key_Escape)
+            self.assertFalse(v.isVisible())
+        w.close()
+
+    def test_connections(self):
+        import panel
+
+        def fake(*args):
+            return {
+                "nmcli radio wifi": "enabled",
+                "nmcli -t --escape no -f TYPE,NAME connection show --active": "802-11-wireless:Home:5G\nwireguard:private",
+                "wpctl get-volume @DEFAULT_AUDIO_SINK@": "Volume: 0.61 [MUTED]",
+                "bluetoothctl show": "Powered: yes",
+                "bluetoothctl devices Connected": "Device AA:BB Headset",
+                "brightnessctl -c backlight -m info": "intel,backlight,230,65%,360",
+            }.get(" ".join(args), "")
+
+        with patch.object(panel, "read", side_effect=fake):
+            data = panel.inspect_devices()
+        self.assertEqual(
+            (data["network"], data["vpn"], data["devices"]),
+            ("Home:5G", "private", "Headset"),
+        )
+        self.assertEqual(
+            (data["volume"], data["mute"], data["brightness"]), (61, True, 65)
+        )
+        with patch.object(panel, "read", return_value=""):
+            data = panel.inspect_devices()
+            self.assertIsNone(data["volume"])
+            self.assertIsNone(data["brightness"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

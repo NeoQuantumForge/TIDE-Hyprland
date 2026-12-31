@@ -405,6 +405,7 @@ class Studio(QWidget):
             "Shortcuts",
             "Session",
             "Key guide",
+            "Panel & windows",
         ]
         for i, (title, method) in enumerate(
             zip(
@@ -415,10 +416,15 @@ class Studio(QWidget):
                     self.shortcuts,
                     self.session,
                     self.help_page,
+                    self.panel_page,
                 ],
             )
         ):
-            tab = button(f"0{i + 1}    {title}", lambda n=i: self.go(n), "nav")
+            tab = button(
+                f"0{i + 1}    {title.replace(chr(38), chr(38) * 2)}",
+                lambda n=i: self.go(n),
+                "nav",
+            )
             tab.setCheckable(True)
             self.tabs.append(tab)
             nav.addWidget(tab)
@@ -433,7 +439,7 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   1.0", "note"))
+        nav.addWidget(label("  Desktop studio   1.1", "note"))
         self.go(page)
         self.preview()
 
@@ -557,6 +563,11 @@ class Studio(QWidget):
             grid.addWidget(w, len(sliders) + len(choices) + i // 2, i % 2)
         v.addLayout(grid)
 
+    def panel_page(self, v):
+        from panel import editor
+
+        editor(self, v)
+
     def layout_page(self, v):
         self.controls(
             v, list(d.LIMITS)[:7], ["Layout", "Panel", "Wallpaper fit"], d.TOGGLES[:3]
@@ -565,7 +576,10 @@ class Studio(QWidget):
 
     def session(self, v):
         self.controls(
-            v, ["Lock after (min)"], ["Startup widget", "Clock"], d.TOGGLES[3:]
+            v,
+            ["Lock after (min)"],
+            ["Startup widget", "Clock"],
+            ["System info at login"],
         )
         w = QLineEdit(self.s["keyboard"])
         w.textChanged.connect(lambda x: self.s.update(keyboard=x))
@@ -661,6 +675,11 @@ class Studio(QWidget):
         for i, (key, desc) in enumerate(
             [
                 *d.KEYS.items(),
+                *(
+                    (key, desc)
+                    for key, (desc, _) in d.EXTRAS.items()
+                    if key not in {c["key"] for c in self.s["combos"]}
+                ),
                 ("SUPER+1…0", "Workspace 1–10"),
                 ("SUPER+SHIFT+1…0", "Move window"),
                 ("SUPER+ARROWS", "Focus"),
@@ -720,6 +739,8 @@ def run(action, core):
     win = (
         Clock(core) if action == "clock" else Studio(core, 4 if action == "help" else 0)
     )
+    if action == "panel":
+        win.go(5)
     win.show()
     if action == "new":
         win.go(2)

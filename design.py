@@ -50,6 +50,30 @@ TOGGLES = [
     "Show tray",
     "Media title",
 ]
+PANEL_GROUPS = (
+    ("LEFT", ("TIDE mark", "Workspaces", "Keep 1–5", "Extra desktops")),
+    ("CENTER", ("Running apps", "Clock", "Date", "Media title", "Show resources")),
+    (
+        "RIGHT",
+        (
+            "Network",
+            "Bluetooth",
+            "Sound",
+            "Battery",
+            "Brightness",
+            "Show tray",
+            "Quick settings",
+            "Power menu",
+        ),
+    ),
+    ("WINDOWS", ("Float new apps", "Mouse controls", "Swipe desktops", "Resize edges")),
+)
+PANEL_FLAGS = ("Show panel",) + tuple(k for _, group in PANEL_GROUPS for k in group)
+EXTRAS = {
+    "SUPER+F6": ("Quick settings", "control"),
+    "SUPER+F7": ("Panel switches", "panel"),
+    "SUPER+F8": ("Toggle new window mode", "mode"),
+}
 WALLS = ("Coast", "Orbit", "Rain", "Shrine")
 KEYS = {
     "SUPER+O": "Pin an image file",
@@ -97,8 +121,14 @@ def defaults():
         sliders=dict(zip(LIMITS, (5, 12, 13, 2, 82, 83, 12, 10))),
         choices={k: v[0] for k, v in OPTIONS.items()},
         flags={
-            k: k in ("Blur", "Animations", "Natural scrolling", "Show tray")
-            for k in TOGGLES
+            k: k
+            not in (
+                "System info at login",
+                "Show resources",
+                "Float new apps",
+                "Brightness",
+            )
+            for k in dict.fromkeys((*TOGGLES, *PANEL_FLAGS))
         },
         combos=[
             dict(id=str(i) * 12, name=n, key=k, lines=l, login=False, temporary=False)
@@ -181,7 +211,7 @@ def validate(s):
     for k, opts in OPTIONS.items():
         if s["choices"][k] not in opts:
             raise ValueError(k)
-    for k in TOGGLES:
+    for k in (*TOGGLES, *PANEL_FLAGS):
         if type(s["flags"][k]) != bool:
             raise ValueError(k)
     used = RESERVED.copy()
@@ -213,7 +243,8 @@ def lua(s, temporary_path=None):
     out = f'''hl.monitor({{output="",mode="preferred",position="auto",scale="auto"}})
 hl.config({{
  general={{gaps_in={a["Inside gap"]},gaps_out={a["Outside gap"]},border_size={a["Border width"]},
-  col={{active_border="rgba({p["accent"]}ee)",inactive_border="rgba({p["base"]}88)"}},resize_on_border=true,layout="{o["Layout"]}"}},
+  col={{active_border="rgba({p["accent"]}ee)",inactive_border="rgba({p["base"]}88)"}},resize_on_border={b("Resize edges")},layout="{o["Layout"]}"}},
+ dwindle={{default_split_ratio=1.0}},
  decoration={{rounding={a["Corner radius"]},shadow={{enabled=true,range=14,render_power=3,color=0x44000000}},
   blur={{enabled={b("Blur")},size=5,passes=2}}}},
  animations={{enabled={b("Animations")}}},misc={{disable_hyprland_logo=true,force_default_wallpaper=-1}},
@@ -221,15 +252,31 @@ hl.config({{
 }})
 hl.window_rule({{name="tide-pin",match={{class="^tide-pin$"}},float=true,pin=true,border_size=0,rounding=0,no_shadow=true,no_blur=true}})
 hl.window_rule({{name="tide-float",match={{class="^tide-float$"}},float=true,center=true}})
-hl.gesture({{fingers=3,direction="horizontal",action="workspace"}})
 hl.on("hyprland.start",function() hl.exec_cmd('{CLI}start') end)
-hl.bind("SUPER + mouse:272",hl.dsp.window.drag(),{{mouse=true}})
-hl.bind("SUPER + mouse:273",hl.dsp.window.resize(),{{mouse=true}})
 for i=1,10 do
  hl.bind("SUPER + "..(i%10),hl.dsp.focus({{workspace=i}}))
  hl.bind("SUPER + SHIFT + "..(i%10),hl.dsp.window.move({{workspace=i}}))
 end
 '''
+    if f["Workspaces"] and f["Keep 1–5"]:
+        out += "for i=1,5 do hl.workspace_rule({workspace=tostring(i),persistent=true}) end\n"
+    if f["Swipe desktops"]:
+        out += 'hl.gesture({fingers=3,direction="horizontal",action="workspace"})\n'
+    if f["Mouse controls"]:
+        out += 'hl.bind("SUPER + mouse:272",hl.dsp.window.drag(),{mouse=true})\n'
+        out += 'hl.bind("SUPER + mouse:273",hl.dsp.window.resize(),{mouse=true})\n'
+    if f["Float new apps"]:
+        out += 'hl.window_rule({name="tide-free",match={class=".*"},float=true})\n'
+    offset = "56" if o["Panel"] == "Top" else "(monitor_h-window_h-56)"
+    out += (
+        'hl.window_rule({name="tide-control",match={class="^tide-control$"},float=true,move="(monitor_w-window_w-14) '
+        + offset
+        + '"})\n'
+    )
+    taken = {c["key"] for c in s["combos"]}
+    for k, (_, action) in EXTRAS.items():
+        if k not in taken:
+            out += exec_bind(k, CLI + action)
     for name, size, pos in [
         ("info", "465 285", "54 92"),
         ("wave", "410 214", "(monitor_w-window_w-54) (monitor_h-window_h-68)"),
@@ -311,72 +358,167 @@ def bindings(s, temporary):
     )
 
 
-def render(s):
-    cfg = lua(s)
-    f = s["flags"]
-    a = s["sliders"]
-    o = s["choices"]
-    p = s["themes"][s["theme"]]
-    accent, bg, fg = ("#" + p[k] for k in ("accent", "base", "text"))
-    rgb = ",".join(str(int(bg[i : i + 2], 16)) for i in (1, 3, 5))
-    bar = {
+def panel_config(s):
+    f, o = s["flags"], s["choices"]
+
+    def enabled(*pairs):
+        return [module for flag, module in pairs if f[flag]]
+
+    left = enabled(("TIDE mark", "custom/tide"), ("Workspaces", "hyprland/workspaces"))
+    center = enabled(("Running apps", "wlr/taskbar"))
+    fields = []
+    if f["Date"]:
+        fields.append("%a %d %b")
+    if f["Clock"]:
+        fields.append("%H:%M" if o["Clock"] == "24h" else "%I:%M %p")
+    if fields:
+        center.append("clock")
+    center += enabled(
+        ("Media title", "mpris"),
+        ("Show resources", "cpu"),
+        ("Show resources", "memory"),
+    )
+    right = enabled(
+        ("Show tray", "tray"),
+        ("Network", "network"),
+        ("Bluetooth", "bluetooth"),
+        ("Sound", "pulseaudio"),
+        ("Brightness", "backlight"),
+        ("Battery", "battery"),
+        ("Quick settings", "custom/controls"),
+        ("Power menu", "custom/power"),
+    )
+    ws = {
+        "format": "{name}",
+        "sort-by": "number",
+        "all-outputs": True,
+        "show-special": False,
+        "on-click": "activate",
+        "disable-scroll": False,
+    }
+    if f["Keep 1–5"]:
+        ws["persistent-workspaces"] = {"*": [1, 2, 3, 4, 5]}
+    if not f["Extra desktops"]:
+        ws["ignore-workspaces"] = ["^([6-9]|[1-9][0-9]+)$"]
+    return {
         "layer": "top",
         "position": o["Panel"].lower(),
         "margin": "8 12 8 12",
         "spacing": 6,
-        "modules-left": ["custom/tide", "clock"]
-        + (["tray"] if f["Show tray"] else [])
-        + (["mpris"] if f["Media title"] else []),
-        "modules-center": ["hyprland/workspaces"],
-        "modules-right": (["cpu", "memory"] if f["Show resources"] else [])
-        + ["network", "bluetooth", "pulseaudio", "battery", "custom/power"],
+        "fixed-center": True,
+        "modules-left": left,
+        "modules-center": center,
+        "modules-right": right,
         "custom/tide": {
             "format": "≋  TIDE",
             "on-click": CLI + "settings",
+            "on-click-middle": CLI + "panel",
             "on-click-right": CLI + "next",
         },
-        "custom/power": {"format": "⏻", "on-click": CLI + "power"},
-        "tray": {"spacing": 6, "icon-size": 15},
-        "clock": {
-            "format": "{:%H:%M}" if o["Clock"] == "24h" else "{:%I:%M %p}",
-            "format-alt": "{:%a %d %b}",
-        },
-        "hyprland/workspaces": {
-            "persistent-workspaces": {"*": 5},
-            "format": "{name}",
+        "hyprland/workspaces": ws,
+        "wlr/taskbar": {
+            "format": "{icon}",
+            "icon-size": 19,
+            "icon-theme": ["Papirus-Dark", "hicolor"],
+            "all-outputs": True,
             "on-click": "activate",
+            "tooltip-format": "{app_id}  ·  {title}",
+            "ignore-list": [
+                "tide-clock",
+                "tide-pin",
+                "tide-wave",
+                "tide-info",
+                "tide-control",
+            ],
         },
-        "mpris": {"format": "{title}", "max-length": 23},
+        "clock": {
+            "format": "{:" + "  ·  ".join(fields or ["%H:%M"]) + "}",
+            "tooltip-format": "<tt>{calendar}</tt>",
+        },
+        "mpris": {
+            "format": "  {title}",
+            "format-paused": "  {title}",
+            "max-length": 18,
+            "on-click": "playerctl play-pause",
+            "on-click-right": "playerctl next",
+            "on-click-middle": "playerctl previous",
+        },
+        "cpu": {"format": "CPU {usage}%"},
+        "memory": {"format": "RAM {percentage}%"},
+        "tray": {"spacing": 6, "icon-size": 15},
         "network": {
             "format-wifi": "  {signalStrength}%",
-            "format-ethernet": "LAN",
+            "format-ethernet": "󰈀 LAN",
             "format-disconnected": "Offline",
-            "on-click": "nm-connection-editor",
+            "tooltip-format-wifi": "{essid}  ·  {signalStrength}%\n{ifname}  ·  {ipaddr}/{cidr}\n↑ {bandwidthUpBytes}    ↓ {bandwidthDownBytes}",
+            "tooltip-format-ethernet": "{ifname}  ·  {ipaddr}/{cidr}\n↑ {bandwidthUpBytes}    ↓ {bandwidthDownBytes}",
+            "on-click": CLI + "control",
+            "on-click-right": "nm-connection-editor",
         },
         "bluetooth": {
             "format": "",
-            "format-disabled": "",
+            "format-disabled": "󰂲",
+            "format-connected": " {num_connections}",
+            "tooltip-format-connected": "{controller_alias}\n{device_enumerate}",
+            "tooltip-format-enumerate-connected": "{device_alias}",
             "on-click": "blueman-manager",
+            "on-click-right": CLI + "control",
         },
         "pulseaudio": {
             "format": "  {volume}%",
-            "format-muted": "Mute",
+            "format-muted": "Muted",
             "on-click": "pavucontrol",
+            "scroll-step": 3,
             "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        },
+        "backlight": {
+            "format": "󰃠 {percent}%",
+            "on-scroll-up": "brightnessctl set 5%+",
+            "on-scroll-down": "brightnessctl -n2 set 5%-",
+            "on-click": CLI + "control",
         },
         "battery": {
             "format": "  {capacity}%",
             "format-charging": " {capacity}%",
             "states": {"critical": 15},
+            "tooltip-format": "{timeTo}  ·  {power} W",
+            "on-click": CLI + "control",
         },
+        "custom/controls": {
+            "format": "",
+            "on-click": CLI + "control",
+            "on-click-right": CLI + "panel",
+        },
+        "custom/power": {"format": "⏻", "on-click": CLI + "power"},
     }
+
+
+def render(s):
+    cfg = lua(s)
+    a = s["sliders"]
+    p = s["themes"][s["theme"]]
+    accent, bg, fg = ("#" + p[k] for k in ("accent", "base", "text"))
+    rgb = ",".join(str(int(bg[i : i + 2], 16)) for i in (1, 3, 5))
+    bar = panel_config(s)
+    hidden = "".join(
+        ".modules-" + pos + " {background:transparent;padding:0;}"
+        for pos in ("left", "center", "right")
+        if not bar["modules-" + pos]
+    )
     return {
         "desktop.lua": cfg,
         "bar.json": json.dumps(bar, indent=2),
         "bar.css": f"""* {{ font-family:"JetBrainsMono Nerd Font",monospace; font-size:{a["Font size"]}pt; font-weight:bold; }}
 window#waybar {{background:transparent; color:{fg};}}
+#taskbar button {{border:none;border-radius:12px;padding:3px 6px;min-width:17px;box-shadow:none;}}
+#taskbar button.active {{background:rgba(255,255,255,0.18);box-shadow:inset 0 -2px {accent};}}
+#taskbar button:hover,#workspaces button:hover {{background:rgba(255,255,255,0.22);}}
+#clock,#network,#battery,#pulseaudio,#backlight,#bluetooth,#tray,#mpris {{padding:0 3px;}}
+#custom-controls,#bluetooth.connected,#mpris {{color:{accent};}}
+#network.disconnected,#pulseaudio.muted {{color:#ffbd9b;}}
 .modules-left,.modules-center,.modules-right {{background:rgba({rgb},{a["Panel opacity %"] / 100});border-radius:28px;padding:3px 11px;}}
-#workspaces button {{color:{fg};padding:0 9px;border-radius:18px;min-height:23px;min-width:12px;}}
+{hidden}
+#workspaces button {{border:none;box-shadow:none;color:{fg};padding:0 9px;border-radius:18px;min-height:23px;min-width:12px;}}
 #workspaces button.active {{background:{accent};color:{bg};}}
 #custom-tide,#custom-power {{color:{accent};padding:0 5px;}}
 #battery.critical {{color:#ff8282;}}

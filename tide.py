@@ -25,6 +25,7 @@ ASSETS = (
     "design.py",
     "studio.py",
     "pinboard.py",
+    "panel.py",
     *(w + ".png" for w in d.WALLS),
 )
 
@@ -66,6 +67,8 @@ def state(folder=LIVE):
     r = runtime()
     if r and (r / "session.json").is_file():
         s["combos"].extend(json.loads((r / "session.json").read_text()))
+    for flag, value in d.defaults()["flags"].items():
+        s["flags"].setdefault(flag, value)
     for name, preset in d.THEMES.items():
         s["themes"].setdefault(name, preset.copy())
     d.validate(s)
@@ -339,7 +342,7 @@ def power():
 
 
 def services(s):
-    return {
+    commands = {
         "background": [
             "swaybg",
             "-i",
@@ -351,6 +354,12 @@ def services(s):
         "notifications": ["mako", "-c", LIVE / "mako.conf"],
         "idle": ["hypridle", "-c", LIVE / "idle.conf"],
     }
+    bar = d.panel_config(s)
+    if not s["flags"]["Show panel"] or not any(
+        bar["modules-" + pos] for pos in ("left", "center", "right")
+    ):
+        commands.pop("panel")
+    return commands
 
 
 def supervisor():
@@ -404,7 +413,10 @@ def supervisor():
                 first = current is None
                 current = LIVE.resolve()
                 s = state()
-                for name, cmd in services(s).items():
+                desired = services(s)
+                if "panel" not in desired:
+                    stop("panel")
+                for name, cmd in desired.items():
                     stop(name)
                     spawn(name, cmd)
                 if first:
@@ -478,6 +490,23 @@ def main(argv):
         import pinboard
 
         pinboard.run(action, args, sys.modules[__name__])
+    elif action == "mode":
+        s = state()
+        s["flags"]["Float new apps"] = not s["flags"]["Float new apps"]
+        apply(s)
+        if shutil.which("notify-send"):
+            sp.run(
+                [
+                    "notify-send",
+                    "TIDE",
+                    "New windows will "
+                    + ("float" if s["flags"]["Float new apps"] else "tile"),
+                ]
+            )
+    elif action == "control":
+        import panel
+
+        panel.run(sys.modules[__name__])
     elif action == "windows":
         open_app(["rofi", "-show", "window", "-theme", LIVE / "theme.rasi"])
     elif action == "terminal":
@@ -513,7 +542,7 @@ def main(argv):
             else ["cava", "-p", LIVE / "cava.conf"]
         )
         open_app(["kitty", "--class", "tide-" + action, *cmd])
-    elif action in ("settings", "help", "wall", "clock", "new"):
+    elif action in ("settings", "help", "wall", "clock", "new", "panel"):
         import studio
 
         studio.run(action, sys.modules[__name__])
@@ -550,12 +579,13 @@ def main(argv):
             if missing:
                 raise RuntimeError("Missing loaded shortcuts: " + str(missing))
             print("Loaded shortcuts:", len(binds))
-            for name in ("waybar", "swaybg", "mako", "hypridle"):
+            for cmd in services(state()).values():
+                name = cmd[0]
                 if sp.run(
                     ["pgrep", "-u", str(os.getuid()), "-x", name], stdout=sp.DEVNULL
                 ).returncode:
                     raise RuntimeError(name + " is not running")
-            print("Panel, wallpaper, notifications and idle daemon processes present.")
+            print("Configured desktop service processes present.")
             print("Session log:", runtime() / "services.log")
         else:
             print("No active Hyprland session. Live checks unavailable.")

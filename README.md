@@ -10,6 +10,28 @@ A keyboard-first Wayland desktop with floating Waybar islands, transparent Kitty
 | **Rain** | **Shrine** |
 | ![Anime station after rain](Rain.png) | ![Traveler and fox](Shrine.png) |
 
+## Panel & windows · TIDE 1.1
+
+**Super + F7** opens all panel and window switches in Studio. Make your choices, click **Preview desktop**, press Esc to return, then **Apply changes**. Space toggles the Quick settings example in the preview. The preview uses your chosen wallpaper and illustrative app icons and readings. The real panel reads Waybar and device data. **Super + I** still opens Studio if you hide the entire panel.
+
+| Position | Behavior |
+|---|---|
+| Left | Click a workspace number to switch. 1–5 stay visible. Visit 6–9 with Super + number. An extra workspace stays while active or occupied, then disappears once empty and left. Super + 0 still opens 10. Turning off Dynamic 6–10 only hides those buttons. |
+| Center | Click an open app icon to focus it, hover for its title, or use Super + Tab for the window list. Date, time, media title and CPU/RAM are independent options. Click media to pause or play, right-click for next, middle-click for previous. |
+| Right | Network, Bluetooth, audio, optional backlight, battery, system tray, quick settings and session menu. The sliders icon opens Quick settings. Right-click it for panel switches. |
+| Windows | By default, Hyprland splits the selected area in half when tiling in dwindle mode. This can produce unequal overall sizes with three or more windows. Turn on **Float new apps** for movable overlapping windows. **Super + F8** switches this default. Existing windows retain their state. Use **Super + V** on the focused window to float or tile it immediately. Hold Super and drag with the left button to move or the right button to resize. |
+
+**Super + F6** opens Quick settings. Wi-Fi and Bluetooth switches require working NetworkManager and BlueZ services. Join network opens NetworkManager's connection chooser in Kitty. Edit profiles opens the graphical editor for Ethernet, Wi-Fi and supported VPN profiles. Pair devices opens Blueman. Mixer opens the full audio routing and device controls. Unsupported readings appear unavailable. Closing the panel ends its device polling.
+
+The panel switches control visibility. Hiding a network or sound indicator leaves the underlying device enabled. Existing custom F6–F8 shortcuts take precedence. On compact screens or with many apps, hide the media title, resource meters or date to make room for icons.
+
+For an update from 1.0, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
+
+~~~bash
+git pull --ff-only
+bash install.sh --packages
+~~~
+
 ## Install on Arch
 
 Use a working Arch Linux x86_64 installation with a normal user, sudo, working graphics drivers, network access, systemd user session and default XDG paths. This sets up a desktop on an installed system. It leaves your disk layout, bootloader, display manager and GPU drivers alone.
@@ -83,7 +105,7 @@ Three-finger horizontal swipe changes workspace. Hardware keys handle volume, mu
 
 - **Appearance** has 16 palettes, four original AI-generated scenes and independent accent and wallpaper choices per profile. Import local PNG, JPEG or WebP files up to 64 MiB and 40 megapixels. Images are copied to `~/.config/tide/images` immediately and stay available after the source moves. Use Reset profile to restore the shipped pairing.
 - **Window layout** controls gaps, borders, rounding, master or dwindle tiling, blur, animation, natural scrolling, wallpaper fit, panel placement, opacity and type size. Open a new TIDE terminal to pick up Kitty changes. Existing apps keep their own themes.
-- **Session** controls widgets, panel modules, time format, keyboard layouts and idle lock delay. The default is US English and ten minutes. For several layouts, enter valid XKB codes such as `us,pk` and switch with Alt + Shift.
+- **Session** controls widgets, time format, keyboard layouts and idle lock delay. The default is US English and ten minutes. For several layouts, enter valid XKB codes such as `us,pk` and switch with Alt + Shift.
 - Theme changes regenerate Waybar, Kitty, Rofi, Mako, CAVA, Hyprlock, Hypridle and Hyprland settings. The session manager refreshes its background, panel, notifications and idle processes. Reopen existing spectrum widgets. Quiet mode resets when Mako restarts.
 
 ## Verify and recover
@@ -95,7 +117,7 @@ python3 test_tide.py
 ~/.local/bin/tide doctor
 ```
 
-On first login, check the bar and launcher, switch profiles, try a key group, pin a picture across two workspaces and test sound. Verify **Super + L**, password unlock, idle locking and suspend/resume on your actual hardware before relying on them. Check `hyprctl configerrors` and `$XDG_RUNTIME_DIR/tide-$HYPRLAND_INSTANCE_SIGNATURE/services.log` if something fails.
+On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty there and return to 1. Check that 7 remains. Close its last window and switch to 1 to check that 7 disappears. Try app switching and check the Quick settings device readings. Check the bar and launcher, switch profiles, try a key group, pin a picture across two workspaces and test sound. Verify **Super + L**, password unlock, idle locking and suspend/resume on your actual hardware before relying on them. Check `hyprctl configerrors` and `$XDG_RUNTIME_DIR/tide-$HYPRLAND_INSTANCE_SIGNATURE/services.log` if something fails.
 
 - Undo the last saved settings with `~/.local/bin/tide undo`. Session shortcuts are separate. Reopen Studio after changing a theme elsewhere.
 - To switch away, log out and use `~/.local/bin/tide restore` from a TTY. This removes the managed loader and Studio menu entry and restores your previous Lua file when available. Packages, backups, images and app copies remain. A modified entry is never overwritten by restore.
@@ -103,7 +125,7 @@ On first login, check the bar and launcher, switch profiles, try a key group, pi
 
 ## Verification scope
 
-Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 19 tests include panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
 
 A full pacman transaction, GPU rendering, login, physical keyboard grabs, live Wayland placement and pinning, notification service, PAM locking, audio and power management still need validation on Arch. Arch is rolling release. Rerun the tests on your installed versions.
 
