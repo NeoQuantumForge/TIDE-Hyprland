@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+packages=(
+  python pyside6 qt6-wayland qt6-imageformats qt6-svg hyprland waybar swaybg kitty
+  rofi mako hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland
+  xdg-desktop-portal-gtk xorg-xwayland thunar firefox grim slurp wl-clipboard
+  ttf-jetbrains-mono-nerd noto-fonts-emoji papirus-icon-theme libnotify
+  networkmanager network-manager-applet nm-connection-editor bluez bluez-utils blueman
+  pipewire pipewire-audio pipewire-pulse wireplumber pavucontrol playerctl
+  brightnessctl cava fastfetch xdg-utils procps-ng dbus glib2
+)
+fetch=0
+activate=()
+for flag in "$@"; do
+    case "$flag" in
+        --packages) fetch=1 ;;
+        --activate) activate=(--activate) ;;
+        --list) printf '%s\n' "${packages[@]}"; exit 0 ;;
+        *) echo "Usage: bash install.sh [--packages] [--activate] [--list]" >&2; exit 2 ;;
+    esac
+done
+if ((EUID==0)); then echo "Use a normal user. Only pacman requires sudo." >&2;exit 1;fi
+if [[ ! -f /etc/arch-release ]];then echo "TIDE targets Arch Linux." >&2;exit 1;fi
+if [[ "${XDG_CONFIG_HOME:-$HOME/.config}" != "$HOME/.config" ]];then
+    echo "TIDE expects the default XDG config directory." >&2;exit 1
+fi
+if ((fetch)); then
+    sudo pacman -Syu --needed "${packages[@]}"
+fi
+python3 -Es -c 'from PySide6.QtWidgets import QApplication'
+for tool in Hyprland start-hyprland hyprctl kitty waybar rofi swaybg hyprlock hypridle mako grim slurp;do
+    command -v "$tool" >/dev/null || { echo "Missing $tool. Run with --packages." >&2; exit 1; }
+done
+python3 -Es tide.py install "${activate[@]}"
