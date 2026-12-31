@@ -26,6 +26,7 @@ ASSETS = (
     "studio.py",
     "pinboard.py",
     "panel.py",
+    "monitor.py",
     *(w + ".png" for w in d.WALLS),
 )
 
@@ -503,6 +504,10 @@ def main(argv):
                     + ("float" if s["flags"]["Float new apps"] else "tile"),
                 ]
             )
+    elif action == "monitor":
+        import monitor
+
+        monitor.run(state(), args[0] if args else "cpu")
     elif action == "control":
         import panel
 

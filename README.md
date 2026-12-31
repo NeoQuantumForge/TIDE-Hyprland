@@ -10,7 +10,7 @@ A keyboard-first Wayland desktop with floating Waybar islands, transparent Kitty
 | **Rain** | **Shrine** |
 | ![Anime station after rain](Rain.png) | ![Traveler and fox](Shrine.png) |
 
-## Panel & windows · TIDE 1.1
+## Panel & windows · TIDE 1.2
 
 **Super + F7** opens all panel and window switches in Studio. Make your choices, click **Preview desktop**, press Esc to return, then **Apply changes**. Space toggles the Quick settings example in the preview. The preview uses your chosen wallpaper and illustrative app icons and readings. The real panel reads Waybar and device data. **Super + I** still opens Studio if you hide the entire panel.
 
@@ -23,9 +23,26 @@ A keyboard-first Wayland desktop with floating Waybar islands, transparent Kitty
 
 **Super + F6** opens Quick settings. Wi-Fi and Bluetooth switches require working NetworkManager and BlueZ services. Join network opens NetworkManager's connection chooser in Kitty. Edit profiles opens the graphical editor for Ethernet, Wi-Fi and supported VPN profiles. Pair devices opens Blueman. Mixer opens the full audio routing and device controls. Unsupported readings appear unavailable. Closing the panel ends its device polling.
 
-The panel switches control visibility. Hiding a network or sound indicator leaves the underlying device enabled. Existing custom F6–F8 shortcuts take precedence. On compact screens or with many apps, hide the media title, resource meters or date to make room for icons.
+The panel switches control visibility. Hiding a network or sound indicator leaves the underlying device enabled. Existing custom F6–F9 shortcuts take precedence. On compact screens or with many apps, hide the media title, resource meters or date to make room for icons.
 
-For an update from 1.0, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
+## Live resources
+
+Press **Super + F6** and click a resource button. Hover over RAM or Storage to check the used, available and total amounts without leaving Quick settings. **Super + F9** opens the full monitor. The buttons are on by default. In **Super + F7**, switch **Monitor buttons** off to hide the row, or turn **CPU & RAM** on to add meters to Waybar. Apply changes. Click either Waybar meter to open its tab, or middle-click the network indicator for network details.
+
+| Button | What you can inspect |
+|---|---|
+| CPU | Overall usage, each logical CPU, clock, highest available CPU sensor reading, 1/5/15-minute load and your 20 busiest processes. A process at 100% uses one logical CPU. |
+| RAM | Used, available, total, cache, swap and your 20 largest processes by resident memory. Used equals total minus available. Reclaimable cache contributes to available memory and shared pages may appear in several processes. |
+| Storage | Root by default. Choose a detected local mount to inspect used, available, total and reserved space, free inodes and device read/write rates where exposed. Like df, usage is used divided by used plus available. Shared mounts may refer to the same device. |
+| Network | Choose an interface to see inbound and outbound speeds, cumulative bytes and packets, errors, drops, addresses, IPv4 default gateway, MTU and reported link speed. The quick button prefers an up interface with a low-metric IPv4 default route. Interfaces are measured individually, including VPN adapters. Totals are kernel counters that can reset. They do not measure monthly usage or Internet speed. |
+
+The graph keeps the last minute in memory. Pause to inspect it or choose 1, 2 or 5 second sampling. Resume starts a fresh graph. An em dash means a reading is unavailable or a second sample is needed. Loopback traffic stays on your computer. The monitor reads local counters and process names for your user, skips command lines and writes no monitoring history. Close it with Esc.
+
+You can also run `~/.local/bin/tide monitor ram`. Substitute `cpu`, `disk` or `net` to open a different tab.
+
+### Update
+
+For an update from 1.0 or 1.1, install the new python-psutil dependency with the package option below. First, log out, then run the following in your clone from a TTY. Existing profiles and shortcuts are kept.
 
 ~~~bash
 git pull --ff-only
@@ -87,6 +104,7 @@ Open as many references as you need. Pins are temporary and visible during scree
 | Super + Return / T / B / E | Terminal / floating terminal / browser / files |
 | Super + Space / Tab | Launcher / window switcher |
 | Super + W / Shift + Super + W | Cycle profiles / choose a profile |
+| Super + F6 / F7 / F8 / F9 | Quick settings / panel switches / window mode / resource monitor |
 | Super + F5 | Import a wallpaper, then apply |
 | Super + F2 / F3 / F4 | System info / audio spectrum / clock |
 | Super + S | Screenshot of a region to clipboard |
@@ -125,7 +143,9 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 ## Verification scope
 
-Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 19 tests include panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers. All 16 panel styles also passed a GTK 3 CSS parse. The 26 tests cover resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
+
+Linux readings were checked against /proc/meminfo, /proc/stat, df and /proc/net/dev with local loopback traffic. Check real adapters, thermal sensors and storage I/O on your Arch hardware.
 
 A full pacman transaction, GPU rendering, login, physical keyboard grabs, live Wayland placement and pinning, notification service, PAM locking, audio and power management still need validation on Arch. Arch is rolling release. Rerun the tests on your installed versions.
 

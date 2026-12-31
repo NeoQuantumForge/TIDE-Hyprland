@@ -133,7 +133,7 @@ class Controls(QWidget):
         )
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 18)
-        v.setSpacing(12)
+        v.setSpacing(8)
         v.addLayout(
             row(
                 label("≋   QUICK SETTINGS", "section"),
@@ -142,6 +142,12 @@ class Controls(QWidget):
                 button("×", self.close),
             )
         )
+        self.demo = example is not None
+        self.meters = None
+        if s["flags"]["Resource buttons"]:
+            from monitor import create_quick
+
+            create_quick(self, v)
         self.conn = label("Checking devices…")
         self.netinfo = label("", "note")
         self.wifi = button("Wi-Fi", lambda: self.radio("wifi"))
@@ -215,7 +221,6 @@ class Controls(QWidget):
         self.status = label("", "note")
         self.status.setWordWrap(True)
         v.addWidget(self.status)
-        self.demo = example is not None
         if not self.demo:
             for widget in (
                 self.wifi,
@@ -359,6 +364,10 @@ class Controls(QWidget):
 
     def closeEvent(self, event):
         if not self.demo:
+            self.clock.stop()
+            self.timer.stop()
+            if self.meters:
+                self.meters.close()
             self.worker.shutdown(wait=False, cancel_futures=True)
         super().closeEvent(event)
 
@@ -429,7 +438,7 @@ def editor(win, v):
     )
     titles = [
         "01   /   LEFT     ·     WORKSPACES",
-        "02   /   CENTER     ·     APPS & TIME",
+        "02   /   APPS, TIME & MONITORING",
         "03   /   RIGHT     ·     CONNECTIONS",
         "04   /   WINDOW BEHAVIOR",
     ]
@@ -438,6 +447,7 @@ def editor(win, v):
         "Extra desktops": "Dynamic 6–10",
         "Media title": "Media player",
         "Show resources": "CPU & RAM",
+        "Resource buttons": "Monitor buttons",
         "Show tray": "System tray",
         "Mouse controls": "Super + drag",
         "Swipe desktops": "Trackpad swipe",
@@ -471,7 +481,7 @@ def editor(win, v):
     v.addSpacing(5)
     v.addWidget(
         label(
-            "Super + F6     Quick settings          Super + F7     This page          Super + F8     Window mode",
+            "Super + F6   Quick settings      F7   Panel      F8   Window mode      F9   Monitor     ·     Hold Super",
             "note",
         )
     )

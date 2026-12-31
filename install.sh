@@ -2,7 +2,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 packages=(
-  python pyside6 qt6-wayland qt6-imageformats qt6-svg hyprland waybar swaybg kitty
+  python python-psutil pyside6 qt6-wayland qt6-imageformats qt6-svg hyprland waybar swaybg kitty
   rofi mako hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland
   xdg-desktop-portal-gtk xorg-xwayland thunar firefox grim slurp wl-clipboard
   ttf-jetbrains-mono-nerd noto-fonts-emoji papirus-icon-theme libnotify
@@ -28,7 +28,7 @@ fi
 if ((fetch)); then
     sudo pacman -Syu --needed "${packages[@]}"
 fi
-python3 -Es -c 'from PySide6.QtWidgets import QApplication'
+python3 -Es -c 'import psutil; from PySide6.QtWidgets import QApplication'
 for tool in Hyprland start-hyprland hyprctl kitty waybar rofi swaybg hyprlock hypridle mako grim slurp;do
     command -v "$tool" >/dev/null || { echo "Missing $tool. Run with --packages." >&2; exit 1; }
 done

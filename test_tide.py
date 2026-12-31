@@ -283,6 +283,7 @@ class TestTide(unittest.TestCase):
         (folder / "settings.json").write_text(json.dumps(self.s))
         new = t.state(folder)
         self.assertTrue(new["flags"]["Running apps"])
+        self.assertTrue(new["flags"]["Resource buttons"])
         self.assertFalse(new["flags"]["Show tray"])
         self.assertEqual(d.lua(new).count("SUPER + F6"), 1)
 
@@ -342,6 +343,147 @@ class TestTide(unittest.TestCase):
             data = panel.inspect_devices()
             self.assertIsNone(data["volume"])
             self.assertIsNone(data["brightness"])
+
+    def test_monitor_math(self):
+        import monitor as m
+        from collections import namedtuple
+
+        self.assertEqual(m.rate(220, 100, 2), 60)
+        for new, old, dt in [(1, 3, 1), (10, None, 1), (10, 1, 0), (10, 1, 30)]:
+            self.assertIsNone(m.rate(new, old, dt))
+        times = namedtuple("CpuTime", "user system idle iowait guest")
+        self.assertEqual(m.cpu_usage(times(2, 1, 6, 1, 2), times(0, 0, 0, 0, 0)), 30)
+        self.assertEqual(m.size(1048576), "1.00 MiB")
+        self.assertIsNone(m.ratio(5, 0))
+
+    def test_monitor_shortcuts(self):
+        self.assertIn('tide" monitor', d.lua(self.s))
+        self.s["combos"][0]["key"] = "SUPER+F9"
+        d.validate(self.s)
+        self.assertNotIn('tide" monitor', d.lua(self.s))
+        bar = d.panel_config(self.s)
+        self.assertTrue(bar["cpu"]["on-click"].endswith("monitor cpu"))
+        self.assertTrue(bar["memory"]["on-click"].endswith("monitor ram"))
+        self.assertTrue(bar["network"]["on-click-middle"].endswith("monitor net"))
+        self.assertIn("monitor.py", t.ASSETS)
+
+    def test_monitor_quick_buttons(self):
+        import panel, monitor
+
+        with (
+            patch.object(panel.Controls, "refresh"),
+            patch.object(panel.Controls, "launch") as launch,
+        ):
+            q = panel.Controls(t, self.s)
+            try:
+                q.meters.callback(monitor.Sampler().sample())
+                self.assertIn("available", q.resources["ram"].toolTip())
+                self.assertIn("total", q.resources["disk"].toolTip())
+                for k in ("cpu", "ram", "disk", "net"):
+                    q.resources[k].click()
+                    launch.assert_called_with(t.BIN, "monitor", k)
+            finally:
+                q.close()
+            self.assertTrue(q.meters.closed)
+            self.s["flags"]["Resource buttons"] = False
+            q = panel.Controls(t, self.s)
+            self.assertIsNone(q.meters)
+            q.close()
+
+    def test_monitor_live_linux(self):
+        import monitor as m
+
+        first = m.Sampler().sample(True)
+        info = Path("/proc/meminfo").read_text().splitlines()
+        self.assertEqual(
+            first["memory"].total,
+            1024 * int(next(l for l in info if l.startswith("MemTotal:")).split()[1]),
+        )
+        self.assertIsNone(first["cpu"])
+        self.assertGreater(len(first["cores"]), 0)
+        self.assertIn(os.getpid(), [p[1] for p in first["tasks"]])
+        for disk in first["disks"].values():
+            self.assertEqual(
+                disk["used"] + disk["avail"] + disk["reserved"], disk["total"]
+            )
+
+    def test_monitor_interfaces(self):
+        import monitor as m
+        from types import SimpleNamespace as NS
+
+        stats = {
+            "lo": NS(isup=True),
+            "eth0": NS(isup=True),
+            "vpn": NS(isup=True),
+            "down": NS(isup=False),
+        }
+        with (
+            patch.object(
+                m, "routes", return_value={"vpn": (10, "10.0.0.1"), "eth0": (20, None)}
+            ),
+            patch.object(m.ps, "net_if_stats", return_value=stats),
+            patch.object(m.ps, "net_io_counters") as io,
+        ):
+
+            def packet(n):
+                return NS(bytes_recv=n, bytes_sent=n * 2)
+
+            io.return_value = {k: packet(0) for k in stats}
+            sampler = m.Sampler()
+            a = sampler.sample()
+            io.return_value = {"eth0": packet(500), "vpn": packet(100)}
+            b = sampler.sample()
+            self.assertEqual(m.default_link(b["links"]), "vpn")
+            self.assertAlmostEqual(b["links"]["vpn"]["rx"] * (b["at"] - a["at"]), 100)
+            self.assertAlmostEqual(b["links"]["eth0"]["tx"] * (b["at"] - a["at"]), 1000)
+            io.return_value = {"vpn": packet(1)}
+            self.assertIsNone(sampler.sample()["links"]["vpn"]["rx"])
+            io.return_value = {}
+            self.assertEqual(m.summary(sampler.sample())["net"][0], "Offline")
+
+    def test_monitor_tabs_and_missing_sensors(self):
+        import monitor as m
+
+        with (
+            patch.object(m.ps, "sensors_temperatures", side_effect=PermissionError),
+            patch.object(m.ps, "net_if_addrs", side_effect=OSError),
+            patch.object(m.ps, "cpu_freq", return_value=None),
+        ):
+            s = m.Sampler().sample(True)
+        self.assertIsNone(s["temp"])
+        self.assertIsNone(s["freq"])
+        w = m.Monitor(self.s, "ram", start=False)
+        w.show()
+        w.accept(s)
+        for k in m.TOPICS:
+            w.tabs[k].click()
+            APP.processEvents()
+            self.assertEqual(w.topic, k)
+            self.assertFalse(w.grab().isNull())
+            self.assertEqual(w.selector.isVisible(), k in ("disk", "net"))
+        w.accept(dict(s, links={}, disks={}, at=s["at"] + 65))
+        self.assertEqual(len(w.history), 1)
+        self.assertEqual(w.table.topLevelItem(0).text(1), "No interfaces found")
+        w.tabs["disk"].click()
+        self.assertEqual(w.table.topLevelItemCount(), 0)
+        w.close()
+
+    def test_monitor_pause_and_resume(self):
+        import monitor as m
+
+        w = m.Monitor(self.s)
+        try:
+            w.interval.setCurrentIndex(2)
+            self.assertEqual(w.feed.interval, 5)
+            w.pause.click()
+            self.assertTrue(w.feed.paused)
+            before = w.feed.sampler
+            w.pause.click()
+            self.assertFalse(w.feed.paused)
+            self.assertIsNot(w.feed.sampler, before)
+        finally:
+            w.close()
+        self.assertFalse(w.feed.timer.isActive())
 
 
 if __name__ == "__main__":

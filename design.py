@@ -52,7 +52,17 @@ TOGGLES = [
 ]
 PANEL_GROUPS = (
     ("LEFT", ("TIDE mark", "Workspaces", "Keep 1–5", "Extra desktops")),
-    ("CENTER", ("Running apps", "Clock", "Date", "Media title", "Show resources")),
+    (
+        "CENTER",
+        (
+            "Running apps",
+            "Clock",
+            "Date",
+            "Media title",
+            "Show resources",
+            "Resource buttons",
+        ),
+    ),
     (
         "RIGHT",
         (
@@ -70,6 +80,7 @@ PANEL_GROUPS = (
 )
 PANEL_FLAGS = ("Show panel",) + tuple(k for _, group in PANEL_GROUPS for k in group)
 EXTRAS = {
+    "SUPER+F9": ("Resource monitor", "monitor"),
     "SUPER+F6": ("Quick settings", "control"),
     "SUPER+F7": ("Panel switches", "panel"),
     "SUPER+F8": ("Toggle new window mode", "mode"),
@@ -443,8 +454,8 @@ def panel_config(s):
             "on-click-right": "playerctl next",
             "on-click-middle": "playerctl previous",
         },
-        "cpu": {"format": "CPU {usage}%"},
-        "memory": {"format": "RAM {percentage}%"},
+        "cpu": {"format": "CPU {usage}%", "on-click": CLI + "monitor cpu"},
+        "memory": {"format": "RAM {percentage}%", "on-click": CLI + "monitor ram"},
         "tray": {"spacing": 6, "icon-size": 15},
         "network": {
             "format-wifi": "  {signalStrength}%",
@@ -454,6 +465,7 @@ def panel_config(s):
             "tooltip-format-ethernet": "{ifname}  ·  {ipaddr}/{cidr}\n↑ {bandwidthUpBytes}    ↓ {bandwidthDownBytes}",
             "on-click": CLI + "control",
             "on-click-right": "nm-connection-editor",
+            "on-click-middle": CLI + "monitor net",
         },
         "bluetooth": {
             "format": "",
