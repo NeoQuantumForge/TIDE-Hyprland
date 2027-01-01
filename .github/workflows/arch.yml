@@ -18,7 +18,7 @@ jobs:
       - name: Install Arch test dependencies
         shell: bash
         run: |
-          pacman -Syu --noconfirm --needed python python-psutil pyside6 qt6-multimedia-ffmpeg qt6-svg qt6-imageformats hyprland rofi ttf-dejavu ffmpeg playerctl cava
+          pacman -Syu --noconfirm --needed python python-psutil pyside6 qt6-multimedia-ffmpeg qt6-svg qt6-imageformats hyprland rofi ttf-dejavu ffmpeg playerctl cava quickshell rust qt6-shadertools gcc
           useradd -m tester
       - name: Check scripts and isolated GUI suites
         shell: bash
@@ -26,3 +26,8 @@ jobs:
           bash -n install.sh
           runuser -u tester -- python3 test_tide.py
           runuser -u tester -- python3 test_v3.py
+          runuser -u tester -- python3 test_afterhours.py
+          bash -n scripts/build-shell.sh
+          runuser -u tester -- rustc --edition 2021 --test services/pulse.rs -o /tmp/pulse-tests
+          runuser -u tester -- /tmp/pulse-tests
+          runuser -u tester -- env TIDE_TEST_SHELL=1 python3 test_harbor.py
