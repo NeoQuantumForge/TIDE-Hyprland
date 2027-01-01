@@ -1,5 +1,21 @@
 # TIDE releases
 
+## 4.0 · Harbor
+
+- Opt into a Quickshell panel with Qt Quick workspace cards, music controls, alert controls and settings. Aurelian and Waybar remain the clean-install defaults.
+- Add a Rust Linux counter reader, a compiled GLSL player effect and editable TOML appearance settings.
+- Split compositor logic into Lua templates. Keep user commands, app groups and theme generation under Python validation.
+- Preserve 3.0 and 3.1 settings through migration and retain all Afterhours features.
+
+## 3.1 · Afterhours
+
+- Switch among seven Listening Room faces and pin independent players. Pause stops moving parts.
+- Preview five lock styles, choose a separate picture and adjust the clock and input field.
+- Enable numeric workspace arrows and a searchable Super + Tab grid separately. Pair windows at 15/85 through 85/15.
+- Configure Cinema and Gaming independently and return to the original desktop settings.
+- Opt into bounded, local app and VLC lists separately. Disabling a category deletes its records.
+- Keep 3.0 profiles, shortcut priority and personal defaults. Maintain panel CSS and workspace navigation Lua as editable files.
+
 ## 3.0 · Listening Room
 
 - Local music playback, playlists, independent song and playlist art, MPRIS controls and two spectrum inputs.

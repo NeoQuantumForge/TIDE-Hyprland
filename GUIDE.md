@@ -1,4 +1,4 @@
-# TIDE 3.0 · Desktop guide
+# TIDE 4.0 · Desktop guide
 
 [Home](README.md) · [Music and desktop widgets](MUSIC.md) · [Install](#install-on-arch) · [Recovery](#verify-and-recover)
 
@@ -6,11 +6,13 @@ Already using TIDE? Log out of Hyprland, then run `git pull --ff-only` and `bash
 
 ## Extensions
 
-Press **Super + I → Extensions**. All original wallpaper folders, profiles, pins, dashboard controls, workspace numbers and shortcut groups remain available. TIDE 3.0 adds no default bindings. **Super + Alt + S** remains the saved screenshot shortcut. If an existing app group uses it, that group wins.
+[Harbor](HARBOR.md) is an optional Quickshell panel. Use `bash install.sh --packages --shell` to build it, then enable it under Extensions. Existing installations stay on Waybar unless switched.
+
+Press **Super + I → Extensions**. All original wallpaper folders, profiles, pins, dashboard controls, workspace numbers and shortcut groups remain available. TIDE 4.0 adds no default bindings. **Super + Alt + S** remains the saved screenshot shortcut. If an existing app group uses it, that group wins.
 
 ![Extensions page in Studio, captured with offscreen Qt](tide-expanded.webp)
 
-Pick a category at the top of Extensions. Select individual tools, use **Record keys** to change their shortcuts, then **Apply changes**. All tools and All off affect the twelve shortcut rows. Privacy settings, automation and startup choices have their own switches. Orange key fields indicate an app group already uses that combination. The original shortcuts page in Extensions can silence individual built-ins. Lock and Studio stay available.
+Pick a category at the top of Extensions. Select individual tools, use **Record keys** to change their shortcuts, then **Apply changes**. All tools and All off affect the sixteen shortcut rows. Privacy settings, automation and startup choices have their own switches. Orange key fields indicate an app group already uses that combination. The original shortcuts page in Extensions can silence individual built-ins. Lock and Studio stay available.
 
 | Shortcut | Action | Default |
 |---|---|---|
@@ -25,9 +27,47 @@ Pick a category at the top of Extensions. Select individual tools, use **Record 
 | Super + Ctrl + Space | Search apps, open windows, themes, app groups, desktop tools and optional local files | Off |
 | Super + Alt + P | Switch between saved scenes | Off |
 | Super + F12 | Open the widget canvas | Off |
-| Super + Alt + L | Place the active window in one of nine positions or return it to tiling | Off |
+| Super + Alt + L | Pair two windows, set a custom split, snap or return to tiling | Off |
+| Super + Alt + K | Lock screen settings | Off |
+| Super + Alt + H | Recent activity and retention settings | Off |
+| Super + Alt + C | Cinema settings | Off |
+| Super + Alt + G | Gaming settings | Off |
 | Super + Alt + Q | Manage connection profiles, paired devices, audio defaults and supported power profiles | Off |
 | Super + Alt + N | Browse Mako notification history | Off |
+
+### Switch windows and workspaces
+
+Open **Super + I → Window layout**. Turn on either navigation option and click **Apply changes**. The first maps **Super + →** and **Super + ←** to the next and previous numbered workspace, including an empty one. Up and down keep moving focus. Switch it off to restore directional focus on all arrows.
+
+The second maps **Super + Tab** to a searchable grid of open windows across workspaces. Use the arrows and Enter, double-click a card or use the search box. Esc closes the grid. Each card shows the app icon or initials, workspace and title. The grid refreshes while open. Switch this option off to return to the Rofi window list. For spatial previews and drag-and-drop use **Super + F11** with Overview enabled.
+
+For a reading layout, open a browser and a music app on the same workspace. Focus the browser. Enable **Window layouts** under Extensions, apply, then press **Super + Alt + L**. Choose **Pair with another window**, then the music app. Choose the left share from 15% through 85% in one-point steps. Start with 75/25 or 67/33. The menu also offers Custom left, Custom right and fixed positions. TIDE floats the selected windows within the usable monitor area. Applications may enforce minimum sizes. Use **Super + left drag** to adjust position and **Super + right drag** to adjust size. Choose **Return to tiling** for each window when finished.
+
+### Recent activity
+
+Open **Window layout → History & privacy** or enable **Super + Alt + H**. Both recording switches start off, even after enabling all shortcut tools. Save each preference explicitly. The session checks roughly once per second. An app entry records the class of a newly observed window on a regular workspace, including windows already open when enabled. Short-lived processes and applications with no window can be missed. App entries omit window titles.
+
+VLC is independent. If enabled, TIDE reads the playing title published by VLC through MPRIS, including when minimized or in the tray. It ignores paused sources, URLs and titles containing path separators. A title may still reveal a filename. VLC must expose its media controls to playerctl. TIDE does not import previous watch history, scan hidden files or record audio or video. If no entry appears, check `playerctl -l` and the VLC D-Bus control interface while playing.
+
+Use **Refresh** to update the list. **Forget selected** deletes one entry. **Clear all** empties the list. Turning off a category and saving deletes its entries. **Hide titles and pause activity history** under Extensions pauses collection and hides the list. It keeps previous entries until deletion or expiry. Recording choices are separate from shared profiles and personal checkpoints.
+
+TIDE keeps the latest occurrence of each app or title, up to 200 entries. The default retention is seven days, adjustable from one to thirty. Older records are filtered on read and pruned periodically while the session is running. The files `~/.config/tide/activity.json` and `~/.config/tide/activity-settings.json` are local, user-readable plain JSON with mode 0600. Keep them out of public dotfiles and shared backups.
+
+### Lock screen
+
+![Studio with Summit selected and independent clock and input options](tide-summit.webp)
+
+Use **Super + I → Lock screen** or enable **Super + Alt + K**. Choose a style first. Then adjust the wallpaper, blur, clock size, 12-hour display, date, solid fill, prompt visibility and password length masking. Choose **Follow desktop** or use a separate bundled still. Summit shows the clock alone until you type. The preview illustrates a layout. Hyprlock draws the actual lock screen and authenticates the session. Studio never asks for the unlock password.
+
+Apply and test **Super + L** from a spare session. Check password entry, failed attempts and a successful unlock on every monitor, then test idle and suspend. **Session** controls idle delay. Hiding the clock, prompt or input feedback does not disable authentication.
+
+### Cinema and Gaming
+
+Shortcuts **Super + Alt + C** and **Super + Alt + G** open the corresponding tab under **Play modes**. Customize each tab separately. Choose **Use Cinema** or **Use Gaming**, then **Apply changes**. The selected mode persists until you choose **Return to Desktop** and apply. Your underlying appearance stays editable.
+
+- Cinema starts with a hidden panel, still wallpaper and noncritical notifications silenced.
+- Gaming starts with still wallpaper, noncritical notifications silenced, performance effects and edge-to-edge windows. Performance reduces blur, shadows and animation and also forces a still background.
+- Both retain critical notifications and existing lock and idle settings. Choose Sound mixer to change volume or routing. These controls leave CPU governors, GPU clocks and game settings alone.
 
 ### Keep a personal setup
 
@@ -210,7 +250,7 @@ Open as many references as you need. Pins are temporary and visible during scree
 | Super + S | Screenshot of a region to clipboard |
 | Super + A / N | Mixer / toggle quiet notifications |
 | Super + V / P / F / Q | Float / pin / fullscreen / close |
-| Super + arrows / 1–0 | Focus by direction / jump to workspace 1–10 |
+| Super + arrows / 1–0 | Focus by direction (optional horizontal workspace switching) / jump to workspace 1–10 |
 | Super + Shift + 1–0 | Send window to workspace |
 | Super + Shift + D / Super + Shift + S | Send to scratchpad / toggle scratchpad |
 | Super + left or right drag | Move or resize a window |
@@ -243,7 +283,7 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 ## Verification scope
 
-For TIDE 3.0 run `python3 test_v3.py` as well. See [validation](VALIDATION.md) for scope. The following records the 2.0 baseline.
+For TIDE 4.0 also run `python3 test_v3.py`, `python3 test_afterhours.py` and `python3 test_harbor.py`. See [validation](VALIDATION.md) for scope. The following records the 2.0 baseline.
 
 Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers.  The original 38 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
 

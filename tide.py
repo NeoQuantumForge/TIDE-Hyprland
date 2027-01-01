@@ -14,7 +14,7 @@ import time
 from uuid import uuid4
 import design as d
 import atlas
-import harbor
+import harbor, bridge
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path.home() / ".config/tide"
@@ -24,6 +24,11 @@ BIN = Path.home() / ".local/bin/tide"
 LOADER = '-- Managed by TIDE Desktop\ndofile(os.getenv("HOME") .. "/.config/tide/current/desktop.lua")\n'
 ASSETS = (
     "tide.py",
+    *bridge.ASSETS,
+    "afterhours.py",
+    "players.py",
+    "activity.py",
+    "Summit.png",
     "harbor.py",
     "extensions.py",
     "capture.py",
@@ -194,6 +199,12 @@ def apply(s, expected=None, refresh=True, source=HERE):
             for name, data in files.items():
                 (gen / name).write_text(data)
             (gen / "wall.png").symlink_to(image)
+            import afterhours
+
+            lock_image = afterhours.background(sys.modules[__name__], s, source)
+            if not lock_image.is_file():
+                raise FileNotFoundError(lock_image)
+            (gen / "lock.png").symlink_to(lock_image)
             saved = {**s, "combos": [c for c in s["combos"] if not c["temporary"]]}
             (gen / "settings.json").write_text(json.dumps(saved, indent=2))
             if r:
@@ -291,7 +302,7 @@ def recover():
     apply(state(target), version)
 
 
-def install(activate=False):
+def install(activate=False, extended=False):
     for item in ASSETS:
         if not (HERE / item).is_file():
             raise FileNotFoundError(item)
@@ -316,6 +327,8 @@ def install(activate=False):
     for item in ASSETS:
         (dest / item).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE / item, dest / item)
+    if extended:
+        sp.run(["bash", dest / "scripts/build-shell.sh"], check=True)
     # Reference the installed copy of the wallpapers, independent of the checkout.
     apply(s, refresh=False, source=dest)
     atomic(
@@ -430,6 +443,7 @@ def power():
 
 
 def services(s):
+    s = harbor.effective(s)
     commands = {
         "background": [
             "swaybg",
@@ -443,7 +457,7 @@ def services(s):
         "idle": ["hypridle", "-c", LIVE / "idle.conf"],
     }
     key = s["themes"][s["theme"]]["wall"]
-    p = harbor.effective(s)["plus"]
+    p = s["plus"]
     if p["enabled"]["per_output"] and p["outputs"]:
         bg = ["swaybg", "-o", "*", *commands["background"][1:]]
         for output, selection in p["outputs"].items():
@@ -471,6 +485,8 @@ def services(s):
         bar["modules-" + pos] for pos in ("left", "center", "right")
     ):
         commands.pop("panel")
+    elif p["enabled"]["harbor"] and bridge.ready():
+        commands["panel"] = ["qs", "-p", HERE / "shell/shell.qml"]
     return commands
 
 
@@ -524,6 +540,9 @@ def supervisor():
 
     current = None
     previous_settings = None
+    import activity
+
+    recents = activity.Tracker(sys.modules[__name__])
     scheduler = harbor.Scheduler()
     try:
         sp.run(
@@ -553,6 +572,11 @@ def supervisor():
                         continue
                     stop(name)
                     spawn(name, cmd)
+                    if name == "panel" and cmd[0] == "qs" and name not in children:
+                        spawn(
+                            "panel",
+                            ["waybar", "-c", LIVE / "bar.json", "-s", LIVE / "bar.css"],
+                        )
                 if first:
                     if (
                         s["plus"]["enabled"]["canvas"]
@@ -575,6 +599,11 @@ def supervisor():
                 if p.poll() is not None:
                     print(name, "exited", p.returncode, file=log)
                     del children[name]
+                    if name == "panel" and p.args[0] == "qs":
+                        spawn(
+                            "panel",
+                            ["waybar", "-c", LIVE / "bar.json", "-s", LIVE / "bar.css"],
+                        )
                     if name == "idle":
                         sp.run(
                             [
@@ -589,8 +618,10 @@ def supervisor():
                 scheduler.tick(sys.modules[__name__], previous_settings)
             except Exception as exc:
                 print("Scene scheduler:", exc, file=log)
+            recents.poll(previous_settings)
             time.sleep(1)
     finally:
+        recents.stop()
         for name in list(children):
             stop(name)
         for name in ("keys.lua", "session.json"):
@@ -602,7 +633,11 @@ def main(argv):
     if os.getenv("WAYLAND_DISPLAY"):
         os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
     if action == "install":
-        install("--activate" in args)
+        install("--activate" in args, "--shell" in args)
+    elif action == "feed":
+        bridge.feed(sys.modules[__name__])
+    elif action == "harbor":
+        bridge.action(sys.modules[__name__], args)
     elif action in ("music", "widgets", "restore-widgets"):
         import listening
 
@@ -672,6 +707,14 @@ def main(argv):
         import panel
 
         panel.run(sys.modules[__name__])
+    elif action in ("tasks", "recent"):
+        import activity
+
+        activity.run(sys.modules[__name__], action)
+    elif action in ("cinema", "gaming", "locksmith"):
+        import studio
+
+        studio.run(action, sys.modules[__name__])
     elif action == "windows":
         open_app(["rofi", "-show", "window", "-theme", LIVE / "theme.rasi"])
     elif action == "terminal":

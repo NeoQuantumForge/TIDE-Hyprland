@@ -127,10 +127,15 @@ def exchange(s):
 def unpack(s, data):
     if set(data) != {"version", "scene", "strips", "keys"} or data["version"] != 3:
         raise ValueError("Invalid profile")
+    keys = data["keys"]
+    if not isinstance(keys, dict):
+        raise ValueError("Invalid profile shortcuts")
+    if set(keys) == set(h.TOOLS) - {"recent", "cinema", "gaming", "locksmith"}:
+        keys = {**s["plus"]["keys"], **keys}
     out = h.compose(s, data["scene"], True)
     out["plus"].update(
         strips=data["strips"],
-        keys=data["keys"],
+        keys=keys,
         labels=s["plus"]["labels"],
         outputs=s["plus"]["outputs"],
     )
@@ -166,6 +171,16 @@ def build(win, v):
             ),
             button("Desktop widgets", lambda: core.open_app([core.BIN, "widgets"])),
             button("Preview", lambda: preview(win.s)),
+        )
+    )
+    v.addLayout(
+        row(
+            *[
+                button(title, lambda a=a: core.open_app([core.BIN, a]))
+                for title, a in [("Task View", "tasks"), ("Recent activity", "recent")]
+            ],
+            button("Lock screen", lambda: win.go(8)),
+            button("Play modes", lambda: win.go(9)),
         )
     )
     find = QLineEdit()

@@ -14,14 +14,16 @@ fetch=0
 extras=0
 collections=0
 activate=()
+shell=()
 for flag in "$@"; do
     case "$flag" in
+        --shell) shell=(--shell); packages+=(quickshell rust qt6-shadertools gcc) ;;
         --extras) extras=1 ;;
         --collections) collections=1 ;;
         --packages) fetch=1 ;;
         --activate) activate=(--activate) ;;
         --list) printf '%s\n' "${packages[@]}"; exit 0 ;;
-        *) echo "Usage: bash install.sh [--packages] [--extras] [--collections] [--activate] [--list]" >&2; exit 2 ;;
+        *) echo "Usage: bash install.sh [--shell] [--packages] [--extras] [--collections] [--activate] [--list]" >&2; exit 2 ;;
     esac
 done
 if ((EUID==0)); then echo "Use a normal user. Only pacman requires sudo." >&2;exit 1;fi
@@ -40,6 +42,6 @@ python3 -Es -c 'import psutil; from PySide6.QtWidgets import QApplication; from 
 for tool in Hyprland start-hyprland hyprctl kitty waybar rofi swaybg hyprlock hypridle mako grim slurp;do
     command -v "$tool" >/dev/null || { echo "Missing $tool. Run with --packages." >&2; exit 1; }
 done
-python3 -Es tide.py install "${activate[@]}"
+python3 -Es tide.py install "${activate[@]}" "${shell[@]}"
 
 if ((collections)); then python3 -Es collections_sync.py; fi

@@ -1,5 +1,8 @@
+from string import Template
+
 """TIDE • desktop generator. Only validated keys, IDs and scalar settings reach Lua."""
 
+from pathlib import Path
 import atlas
 import harbor
 import json
@@ -260,25 +263,30 @@ def lua(s, temporary_path=None):
     o = s["choices"]
     p = s["themes"][s["theme"]]
     b = lambda name: json.dumps(f[name])
-    out = f'''hl.monitor({{output="",mode="preferred",position="auto",scale="auto"}})
-hl.config({{
- general={{gaps_in={a["Inside gap"]},gaps_out={a["Outside gap"]},border_size={a["Border width"]},
-  col={{active_border="rgba({p["accent"]}ee)",inactive_border="rgba({p["base"]}88)"}},resize_on_border={b("Resize edges")},layout="{o["Layout"]}"}},
- dwindle={{default_split_ratio=1.0}},
- decoration={{rounding={a["Corner radius"]},shadow={{enabled={json.dumps(not s["plus"]["enabled"]["no_shadow"])},range=14,render_power=3,color=0x44000000}},
-  blur={{enabled={b("Blur")},size=5,passes=2}}}},
- animations={{enabled={b("Animations")}}},misc={{disable_hyprland_logo=true,force_default_wallpaper=-1}},
- input={{kb_layout="{s["keyboard"]}",kb_options="{"grp:alt_shift_toggle" if "," in s["keyboard"] else ""}",touchpad={{natural_scroll={b("Natural scrolling")}}}}}
-}})
-hl.window_rule({{name="tide-widget",match={{title="^TIDE-widget-[0-9a-f]+$",class="^tide-listening$"}},float=true,pin=true,border_size=0,rounding=0,no_shadow=true,no_blur=true}})
-hl.window_rule({{name="tide-pin",match={{class="^tide-pin$"}},float=true,pin=true,border_size=0,rounding=0,no_shadow=true,no_blur=true}})
-hl.window_rule({{name="tide-float",match={{class="^tide-float$"}},float=true,center=true}})
-hl.on("hyprland.start",function() hl.exec_cmd('{CLI}start') end)
-for i=1,10 do
- hl.bind("SUPER + "..(i%10),hl.dsp.focus({{workspace=i}}))
- hl.bind("SUPER + SHIFT + "..(i%10),hl.dsp.window.move({{workspace=i}}))
-end
-'''
+    directory = Path(__file__).parent / "compositor"
+    params = dict(
+        inner=a["Inside gap"],
+        outer=a["Outside gap"],
+        border=a["Border width"],
+        accent=p["accent"],
+        base=p["base"],
+        resize=b("Resize edges"),
+        layout=o["Layout"],
+        rounding=a["Corner radius"],
+        shadows=json.dumps(not s["plus"]["enabled"]["no_shadow"]),
+        blur=b("Blur"),
+        motion=b("Animations"),
+        keyboard=s["keyboard"],
+        options="grp:alt_shift_toggle" if "," in s["keyboard"] else "",
+        natural=b("Natural scrolling"),
+    )
+    out = "".join(
+        Template((directory / name).read_text()).substitute(params)
+        for name in ("layouts.lua", "animations.lua")
+    )
+    out += "".join(
+        (directory / name).read_text() for name in ("rules.lua", "bindings.lua")
+    )
     if f["Workspaces"] and f["Keep 1–5"]:
         out += "for i=1,5 do hl.workspace_rule({workspace=tostring(i),persistent=true}) end\n"
     if f["Swipe desktops"]:
@@ -316,6 +324,9 @@ end
         "SHIFT+D": 'window.move({workspace="special:tide"})',
     }
     actions.update({d: 'focus({direction="' + d.lower() + '"})' for d in DIRECTIONS})
+    if s["plus"]["enabled"]["arrows"]:
+        del actions["LEFT"], actions["RIGHT"]
+        out += (directory / "navigation.lua").read_text()
     for k, v in actions.items():
         if "SUPER+" + k in off:
             continue
@@ -336,7 +347,7 @@ end
         "SHIFT+O": "clipboard",
         "SHIFT+X": "snip",
         "K": "new",
-        "TAB": "windows",
+        "TAB": "tasks" if s["plus"]["enabled"]["taskview"] else "windows",
         "N": "quiet",
         "A": "sound",
         "SHIFT+W": "choose",
@@ -555,22 +566,17 @@ def render(s, source=None):
     files = {
         "desktop.lua": cfg,
         "bar.json": json.dumps(bar, indent=2),
-        "bar.css": f"""* {{ font-family:"JetBrainsMono Nerd Font",monospace; font-size:{a["Font size"]}pt; font-weight:bold; }}
-window#waybar {{background:transparent; color:{fg};}}
-#taskbar button {{border:none;border-radius:12px;padding:3px 6px;min-width:17px;box-shadow:none;}}
-#taskbar button.active {{background:rgba(255,255,255,0.18);box-shadow:inset 0 -2px {accent};}}
-#taskbar button:hover,#workspaces button:hover {{background:rgba(255,255,255,0.22);}}
-#clock,#network,#battery,#pulseaudio,#backlight,#bluetooth,#tray,#mpris {{padding:0 3px;}}
-#custom-controls,#bluetooth.connected,#mpris {{color:{accent};}}
-#network.disconnected,#pulseaudio.muted {{color:#ffbd9b;}}
-.modules-left,.modules-center,.modules-right {{background:rgba({rgb},{a["Panel opacity %"] / 100});border-radius:28px;padding:3px 11px;}}
-{hidden}
-#workspaces button {{border:none;box-shadow:none;color:{fg};padding:0 9px;border-radius:18px;min-height:23px;min-width:12px;}}
-#workspaces button.active {{background:{accent};color:{bg};}}
-#custom-tide,#custom-power {{color:{accent};padding:0 5px;}}
-#battery.critical {{color:#ff8282;}}
-tooltip {{background:{bg};color:{fg};border-radius:10px;}}
-""",
+        "bar.css": Template(
+            (Path(__file__).parent / "styles/waybar.css").read_text()
+        ).substitute(
+            alpha=a["Panel opacity %"] / 100,
+            size=a["Font size"],
+            fg=fg,
+            bg=bg,
+            accent=accent,
+            rgb=rgb,
+            hidden=hidden,
+        ),
         "kitty.conf": f"""font_family JetBrainsMono Nerd Font
 font_size {a["Font size"]}
 background {bg}
@@ -614,30 +620,6 @@ bar_spacing = 1
 [color]
 foreground = '{accent}'
 """,
-        "lock.conf": f"""background {{
-    monitor =
-    path = ~/.config/tide/current/wall.png
-    color = rgb({bg[1:]})
-    blur_passes = 3
-}}
-input-field {{
-    monitor =
-    size = 280, 54
-    rounding = 26
-    inner_color = rgba({bg[1:]}ee)
-    outer_color = rgb({accent[1:]})
-    font_color = rgb({fg[1:]})
-    placeholder_text = Unlock
-    fade_on_empty = false
-}}
-label {{
-    monitor =
-    text = $TIME
-    font_size = 54
-    color = rgb({fg[1:]})
-    position = 0, 110
-}}
-""",
         "idle.conf": f"""general {{
     lock_cmd = {CLI}lock
     before_sleep_cmd = loginctl lock-session
@@ -648,5 +630,12 @@ listener {{
 }}
 """,
     }
-    files["lock.conf"] = harbor.lock(files["lock.conf"], s["plus"])
+    import afterhours
+
+    files["lock.conf"] = afterhours.lock(s)
+    mode = s["plus"]["play_mode"].lower()
+    if mode != "desktop" and s["plus"][mode]["quiet"]:
+        files["mako.conf"] = files["mako.conf"].replace(
+            "[mode=quiet]", "invisible=1\n[mode=quiet]"
+        )
     return files

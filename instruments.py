@@ -18,12 +18,12 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget, QMenu
 from PySide6.QtNetwork import QNetworkRequest, QNetworkAccessManager
 from soundstage import image, stamp
-import harbor
+import harbor, players
 
 KINDS = [
     "Now playing",
     "Cover",
-    "Vinyl",
+    *players.FACES,
     "Record player",
     "Spectrum",
     "Picture",
@@ -34,11 +34,12 @@ KINDS = [
     "Countdown",
     *harbor.WIDGETS,
 ]
-MUSIC = {"Now playing", "Vinyl", "Cover", "Record player", "Media"}
+MUSIC = {"Now playing", "Vinyl", "Cover", "Record player", "Media"} | set(players.FACES)
 
 
 def defaults(kind):
     w, h = {
+        **{name: (400, 272) for name in players.FACES[1:]},
         "Now playing": (410, 155),
         "Media": (410, 155),
         "Spectrum": (850, 120),
@@ -319,6 +320,17 @@ class Tile(QWidget):
             "Drag to move · drag bottom right to resize · right-click for options"
         )
         self.last_tick = 0
+        self.elapsed = 0.0
+        self.rolling = None
+
+    def phase(self, now):
+        if self.host.deck.playing and self.c["rotate"]:
+            if self.rolling is not None:
+                self.elapsed += max(0, now - self.rolling)
+            self.rolling = now
+        else:
+            self.rolling = None
+        return self.elapsed
 
     def data(self):
         c = self.c
@@ -398,6 +410,13 @@ class Tile(QWidget):
             a.setCheckable(True)
             a.setChecked(self.c[key])
             a.triggered.connect(lambda on, k=key: self.host.change(self, k, on))
+        if self.c["kind"] in players.FACES:
+            sub = m.addMenu("Change player theme")
+            for name in players.FACES:
+                sub.addAction(
+                    name,
+                    lambda checked=False, n=name: self.host.change(self, "kind", n),
+                )
         if self.c["kind"] in MUSIC:
             for txt, cmd in [
                 ("Previous", "previous"),
@@ -499,8 +518,7 @@ class Tile(QWidget):
         def vinyl(x, y, size):
             p.save()
             p.translate(x + size / 2, y + size / 2)
-            if deck.playing and c["rotate"]:
-                p.rotate((time.monotonic() * 21) % 360)
+            p.rotate(self.phase(time.monotonic()) * 36 % 360)
             p.setBrush(QColor("#0b0f17"))
             p.setPen(Qt.NoPen)
             p.drawEllipse(QPointF(), size * 0.5, size * 0.5)
@@ -529,6 +547,10 @@ class Tile(QWidget):
             drawpic(self.pic if k == "Picture" else deck.artwork(), 0, 0, w, h)
         elif k == "Vinyl":
             vinyl((w - min(w, h)) / 2, (h - min(w, h)) / 2, min(w, h))
+        elif k in players.FACES:
+            players.mechanism(
+                p, k, w, h, deck, accent, ink, drawpic, self.phase(time.monotonic())
+            )
         elif k in ("Now playing", "Media", "Record player"):
             tall = k == "Record player"
             title, artist, album = deck.info()

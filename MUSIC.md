@@ -2,6 +2,24 @@
 
 Open **Super + I → Control center**. Use **Listening Room** or **Desktop widgets** directly. For one-key access, enable the two tools in **Extensions**. The suggested bindings are **Super + Alt + M** and **Super + Alt + U**.
 
+## Player themes
+
+![New themes rendered in Qt during test playback](tide-players.webp)
+
+Use the selector above the artwork while listening. Switching faces keeps the same audio source, track position and queue. **Motion** switches rotation on or off. The selection and motion preference are saved locally.
+
+| Face | During playback |
+|---|---|
+| Vinyl | Spinning disc with the current artwork at its center |
+| Turntable | Wooden deck, rotating platter and tonearm that travels with the track |
+| Cassette | Rotating hubs, changing tape levels and a printed title strip |
+| Open reel | Two spools that wind as the song progresses |
+| Compact disc | Reflective spinning disc, cover thumbnail and time |
+| Tape counter | Digital minutes and seconds, progress and rotating hub |
+| Sleeve | Still album art, title, artist and progress |
+
+Rotating parts stop on pause. Tape levels, arm position and progress require a reported duration. External players control what metadata is available. **Pin player** opens an independently editable desktop copy. Right-click a pinned face and use **Change player theme**. A borderless album picture is available separately through **Pin song** or **Pin playlist**.
+
 ## Play your library
 
 1. Select **Local**. Choose **New** to name a playlist, or start with Queue.

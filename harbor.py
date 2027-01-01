@@ -8,6 +8,10 @@ import time
 
 # key, display name, dispatch command. User app groups always have priority.
 TOOLS = {
+    "recent": ("SUPER+ALT+H", "Recent activity", "recent"),
+    "cinema": ("SUPER+ALT+C", "Movie settings", "cinema"),
+    "gaming": ("SUPER+ALT+G", "Gaming settings", "gaming"),
+    "locksmith": ("SUPER+ALT+K", "Lock screen settings", "locksmith"),
     "music": ("SUPER+ALT+M", "Listening Room", "music"),
     "widgets": ("SUPER+ALT+U", "Desktop widgets", "widgets"),
     "shot": ("SUPER+ALT+S", "Save a region to Pictures", "shot"),
@@ -21,7 +25,15 @@ TOOLS = {
     "devices": ("SUPER+ALT+Q", "Device center", "devices"),
     "history": ("SUPER+ALT+N", "Notification history", "history"),
 }
+import bridge
+
 OPTIONS = {
+    **bridge.OPTIONS,
+    "arrows": "Super + Left / Right switches workspaces",
+    "taskview": "Show visual Task View with Super + Tab",
+    "mask": "Conceal password length",
+    "fade": "Hide prompt until typing",
+    "twelve": "12-hour lock clock",
     "preview": "Visible workspace snapshots in overview",
     "accent": "Match accent to wallpaper",
     "per_output": "Separate wallpapers by display",
@@ -37,7 +49,7 @@ OPTIONS = {
     "solid": "Solid lock background",
     "no_motion": "Use stills for animated wallpapers",
     "no_shadow": "Disable window shadows",
-    "private": "Hide titles in overview and search",
+    "private": "Hide titles and pause activity history",
     "files": "Search files in home folders",
 }
 MODES = ("Personal", "Balanced", "Battery saver", "Performance")
@@ -110,6 +122,11 @@ def defaults():
         keys={k: v[0] for k, v in TOOLS.items()},
         mode="Personal",
         strips=[MODULES[:2], MODULES[2:7], MODULES[7:]],
+        lock_wall="Follow desktop",
+        lock_style="Classic",
+        play_mode="Desktop",
+        cinema=dict(quiet=True, panel=True, motion=True, simple=False, square=False),
+        gaming=dict(quiet=True, panel=False, motion=True, simple=True, square=True),
         blur=3,
         time_size=54,
         outputs={},
@@ -146,6 +163,9 @@ def validate(s):
     import design as d
 
     p = s["plus"]
+    import afterhours
+
+    afterhours.validate(p)
     if set(p) != set(defaults()) or p["mode"] not in MODES:
         raise ValueError("Unknown desktop settings")
     if (
@@ -244,6 +264,23 @@ def effective(s, source=None):
     # Derived settings must never replace the user's underlying preferences.
     out = deepcopy(s)
     p = out["plus"]
+    if p["play_mode"] != "Desktop":
+        opts = p[p["play_mode"].lower()]
+        if opts["panel"]:
+            out["flags"]["Show panel"] = False
+        if opts["motion"]:
+            p["enabled"]["no_motion"] = True
+        if opts["simple"]:
+            p["mode"] = "Performance"
+        if opts["square"]:
+            out["sliders"].update(
+                {
+                    "Inside gap": 0,
+                    "Outside gap": 0,
+                    "Corner radius": 0,
+                    "Border width": 0,
+                }
+            )
     if p["mode"] != "Personal":
         out["flags"]["Blur"] = False
     if p["mode"] in ("Performance", "Battery saver"):
@@ -253,25 +290,6 @@ def effective(s, source=None):
     if p["enabled"]["accent"] and source:
         out["themes"][out["theme"]]["accent"] = accent(source)
     return out
-
-
-def lock(config, p):
-    if p["enabled"]["solid"]:
-        config = config.replace("path = ~/.config/tide/current/wall.png", "path = ")
-    config = config.replace("blur_passes = 3", "blur_passes = " + str(p["blur"]))
-    if p["enabled"]["hide_clock"]:
-        config = config.split("label {")[0]
-    else:
-        config = config.replace("font_size = 54", "font_size = " + str(p["time_size"]))
-    if p["enabled"]["lock_date"]:
-        config += """label {
-    monitor =
-    text = cmd[update:60000] date "+%A, %d %B"
-    font_size = 18
-    position = 0, -85
-}
-"""
-    return config
 
 
 # Scenes intentionally exclude shortcuts, external commands, automation, keyboard

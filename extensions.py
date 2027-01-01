@@ -270,6 +270,26 @@ def editor(win, v):
         box.addLayout(row(label(output), choices_box))
     box.addStretch()
 
+    import bridge
+
+    box = page(
+        "Harbor  /  Quickshell",
+        "Choose the optional QML panel. Turn it off to restore your Waybar layout. Your original shortcuts, widgets and lock settings stay available.",
+    )
+    box.addWidget(
+        label(
+            "Harbor ready"
+            if bridge.ready()
+            else "Run bash install.sh --packages --shell from the source folder first.",
+            "section",
+        )
+    )
+    for key in bridge.OPTIONS:
+        opt = switch(key)
+        opt.setEnabled(bridge.ready() or enabled[key])
+        box.addWidget(opt)
+    box.addStretch()
+
     box = page(
         "Canvas  /  Widgets",
         "Enable Widget canvas in Tools, choose your tiles and apply. On the canvas, drag and resize each window. Save the arrangement there.",
@@ -292,18 +312,7 @@ def editor(win, v):
     box.addWidget(
         label("Personal restores your original effects. Balanced skips blur.", "note")
     )
-    box.addWidget(label("LOCK SCREEN", "section"))
-    for k in ("hide_clock", "lock_date", "solid"):
-        box.addWidget(switch(k))
-    box.addLayout(
-        row(
-            label("Blur passes"),
-            number("blur", 0, 8),
-            None,
-            label("Clock size"),
-            number("time_size", 20, 100),
-        )
-    )
+    box.addWidget(button("Lock screen settings", lambda: win.go(8)))
     box.addStretch()
 
     box = page(

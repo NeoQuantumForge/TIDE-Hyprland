@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QAbstractItemView,
 )
-import panel, pinboard
+import panel, pinboard, players
 from studio import button, label, row
 
 AUDIO = (
@@ -133,6 +133,8 @@ class Deck(QObject):
         self.core = core
         self.path = core.ROOT / "listening.json"
         self.data = dict(
+            face="Vinyl",
+            animate=True,
             lists={"Queue": []},
             covers={},
             pictures={},
@@ -385,7 +387,31 @@ class Listening(QWidget):
         right = QVBoxLayout()
         layout.addLayout(left, 4)
         layout.addLayout(right, 5)
-        self.cover = tiles.sample("Vinyl", 345, 310)
+        self.face = QComboBox()
+        self.face.addItems(players.FACES)
+        self.face.setCurrentText(d["face"])
+        animate = QCheckBox("Motion")
+        animate.setChecked(d["animate"])
+        self.cover = tiles.sample(self.face.currentText(), 345, 255)
+        self.cover.c["rotate"] = animate.isChecked()
+        self.motion = QTimer(self)
+        self.motion.timeout.connect(self.cover.update)
+
+        def choose(*_):
+            self.cover.c.update(
+                kind=self.face.currentText(), rotate=animate.isChecked()
+            )
+            d.update(face=self.face.currentText(), animate=animate.isChecked())
+            deck.save()
+            self.cover.update()
+
+        def pin_face():
+            tile = tiles.add(self.face.currentText())
+            tiles.change(tile, "rotate", animate.isChecked())
+
+        self.face.currentTextChanged.connect(choose)
+        animate.toggled.connect(choose)
+        left.addLayout(row(self.face, animate, button("Pin player", pin_face)))
         left.addWidget(self.cover, 1)
         self.title = label("", "title")
         self.title.setWordWrap(True)
@@ -713,6 +739,16 @@ class Listening(QWidget):
 
     def refresh(self):
         t = self.deck
+        if (
+            t.playing
+            and self.cover.isVisible()
+            and self.cover.c["rotate"]
+            and self.cover.c["kind"] in players.ANIMATED
+        ):
+            if not self.motion.isActive():
+                self.motion.start(40)
+        else:
+            self.motion.stop()
         title, artist, album = t.info()
         self.title.setText(title[:60])
         self.artist.setText((artist + "   /   " + album)[:66])

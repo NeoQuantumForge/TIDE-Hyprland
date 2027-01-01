@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QScrollArea,
 )
+import players
 import psutil, canvas, monitor, desk, atlas
 from soundstage import Deck, Listening, image
 from instruments import (
@@ -163,7 +164,7 @@ class Editor(QWidget):
         for key, name in [
             ("keep", "Restore at each login"),
             ("locked", "Lock drag and resize"),
-            ("rotate", "Spin vinyl during playback"),
+            ("rotate", "Animate during playback"),
             ("hide", "Hide until playback starts"),
         ]:
             cb = QCheckBox(name)
@@ -273,7 +274,7 @@ class Editor(QWidget):
             k in ("Weather", "GitHub", "Notes", "Countdown", "Timer")
         )
         self.fields["hide"].setEnabled(k in MUSIC)
-        self.fields["rotate"].setEnabled(k in ("Record player", "Vinyl"))
+        self.fields["rotate"].setEnabled(k in players.ANIMATED)
         self.fields["style"].setEnabled(k == "Spectrum")
 
     def apply(self):
@@ -471,6 +472,8 @@ class Host(QWidget):
 
     def change(self, t, key, value):
         t.c[key] = value
+        t.update()
+        self.refresh_activity()
         self.save()
         self.editor.reload(t)
 
@@ -535,14 +538,23 @@ class Host(QWidget):
     def refresh_activity(self):
         kinds = {t.c["kind"] for t in self.tiles}
         self.spectrum.enable("Spectrum" in kinds)
-        if "Spectrum" in kinds:
-            self.frames.start(42)
-        elif {"Vinyl", "Record player"} & kinds:
-            self.frames.start(65)
-        else:
+        self.frame_rate()
+
+    def frame_rate(self):
+        ms = 0
+        if any(t.c["kind"] == "Spectrum" for t in self.tiles):
+            ms = 42
+        elif self.deck.playing and any(
+            t.c["rotate"] and t.c["kind"] in players.ANIMATED for t in self.tiles
+        ):
+            ms = 65
+        if not ms:
             self.frames.stop()
+        elif not self.frames.isActive() or self.frames.interval() != ms:
+            self.frames.start(ms)
 
     def changed(self):
+        self.frame_rate()
         for t in self.tiles:
             if t.c["hide"]:
                 if self.deck.playing and not t.isVisible():
@@ -565,9 +577,7 @@ class Host(QWidget):
     def animate(self):
         for t in self.tiles:
             if t.c["kind"] == "Spectrum" or (
-                self.deck.playing
-                and t.c["rotate"]
-                and t.c["kind"] in ("Vinyl", "Record player")
+                self.deck.playing and t.c["rotate"] and t.c["kind"] in players.ANIMATED
             ):
                 t.update()
 
@@ -661,12 +671,21 @@ def run(core, action):
         if a in ("music", "widgets"):
             host.page(int(a == "widgets"))
 
+    import bridge
+
+    ticker = QTimer(host)
+    ticker.timeout.connect(lambda: bridge.publish(core, host.deck))
+    ticker.start(1000)
+
     def incoming():
         if cmd.is_file():
             try:
                 request = cmd.read_text()
                 cmd.unlink()
-                show(request)
+                if request in ("play-pause", "previous", "next"):
+                    host.deck.command(request)
+                else:
+                    show(request)
             except OSError:
                 pass
 
@@ -680,4 +699,5 @@ def run(core, action):
     try:
         app.exec()
     finally:
+        (root / "playing.json").unlink(missing_ok=True)
         host.cleanup()

@@ -1,8 +1,8 @@
-# TIDE 3.0 · Listening Room
+# TIDE 4.0 · Harbor
 
 A personal Hyprland desktop for Arch Linux. Start with the coast, five workspaces and a quiet panel. Add a record player, keep a favorite cover on screen, or open a whole studio with one shortcut.
 
-[Install](#install-on-arch) · [Upgrade](#upgrade-and-recovery) · [Music](MUSIC.md) · [Desktop guide](GUIDE.md) · [124 wallpapers](GALLERY.md) · [Test results](VALIDATION.md)
+[Install](#install-on-arch) · [Upgrade](#upgrade-and-recovery) · [Harbor](#harbor) · [Music](MUSIC.md) · [Desktop guide](GUIDE.md) · [124 wallpapers](GALLERY.md) · [Test results](VALIDATION.md)
 
 ![Aurelian desktop, Lagoon colors and the Coast wallpaper](tide-personal.webp)
 
@@ -10,7 +10,37 @@ A personal Hyprland desktop for Arch Linux. Start with the coast, five workspace
 
 > These images are offscreen captures of TIDE's Qt interface. Desktop previews include illustrative time, apps and device values. The overview uses example windows. The music captures use a local audio test signal and bundled artwork. Live Arch desktop and physical sound checks are still pending.
 
+## Harbor
+
+![Optional Harbor panel and player over Coast](tide-coast4.webp)
+
+**Aurelian stays the default.** Harbor is a second panel built with Quickshell. Open the panel to pause music, change workspaces, check system load or adjust privacy. The original Studio, widget editor and Listening Room work with either panel.
+
+| Today | Spaces | Settings |
+|---|---|---|
+| ![Player and system meters](tide-harbor.webp) | ![Workspace cards with example clients](tide-spaces4.webp) | ![Harbor toggles and Waybar restore](tide-settings4.webp) |
+
+To try Harbor, follow the [Arch install](#install-on-arch) and add `--shell` to the installer command. In **Super + I → Extensions → Harbor / Quickshell**, enable **Use Harbor instead of Waybar** and apply. The player light is a separate opt-in GPU effect. **Return to Waybar** restores the original panel.
+
+Harbor has a compact fixed strip for one display. Keep Waybar for the tray, movable modules and multi-display bars. The screenshots show offscreen Qt components with illustrative desktop data. See [architecture, build and fallback](HARBOR.md) and [hardware checks](VALIDATION.md).
+
+## Afterhours
+
+Keep a browser and your player side by side. Press **Super + Alt + L**, choose **Pair with another window**, select the player, then choose **75% / 25%**. Use **Return to tiling** on each window to undo the split. Enable Window layouts in **Super + I → Extensions** first.
+
+| [Task View](GUIDE.md#switch-windows-and-workspaces) | [Cinema and Gaming](GUIDE.md#cinema-and-gaming) |
+|---|---|
+| ![Searchable app cards with workspace numbers and example titles](tide-tasks.webp) | ![Movie night switches and return to Desktop](tide-modes.webp) |
+
+**Window layout** lets Super + Tab open Task View and Super + ← / → change workspaces. Turn on either choice independently. [Recent activity](GUIDE.md#recent-activity) starts empty. Only the local user can opt into remembering apps or VLC titles in TIDE.
+
+**Lock screen** keeps Classic by default. Pick Summit for an uncluttered alpine clock, Night train for a city at dusk, Observatory for a right-aligned clock or Ink for a solid background. [Customize the clock and prompt](GUIDE.md#lock-screen).
+
+![Studio previews of the four new lock screen styles. Actual Hyprlock placement varies by display.](tide-locks.webp)
+
 ## Install on Arch
+
+Using the **4.0 source ZIP**? Extract it, enter its folder and skip the clone and cd lines. A clone gets the version currently published on the default branch.
 
 Use an installed Arch Linux x86_64 system with working graphics, network, systemd user session and default XDG paths. Back up your configuration. From a TTY outside Hyprland, as your normal user, review the package list first.
 
@@ -27,11 +57,17 @@ The package option runs a full system upgrade. It selects PipeWire, WirePlumber,
 bash install.sh --packages
 ```
 
+For the optional Harbor build, use this command in place of the preceding one.
+
+```bash
+bash install.sh --packages --shell
+```
+
 Reboot if required. Select **Hyprland** at login. Press **Super + I** for Studio, **Super + F1** for help. Run `~/.local/bin/tide doctor` inside the session. Verify lock, unlock and suspend on your hardware before relying on them.
 
 ## Upgrade and recovery
 
-From the existing clone, outside Hyprland, run `git pull --ff-only` then `bash install.sh --packages`. The new local player needs Qt Multimedia and its FFmpeg backend. No new shortcut or desktop widget is enabled by the upgrade.
+Log out of Hyprland. From an existing clone on the default branch, update with `git pull --ff-only`. For a source archive, extract the new version in a separate folder. Run `bash install.sh --packages` from the updated source. Include `--shell` on each upgrade to keep Harbor available. The local player uses Qt Multimedia and its FFmpeg backend. No new shortcut or desktop widget is enabled by the upgrade.
 
 | Goal | Action |
 |---|---|
@@ -46,11 +82,17 @@ From the existing clone, outside Hyprland, run `git pull --ff-only` then `bash i
 
 Open **Super + I → Control center → Listening Room**. Add local songs or choose an MPRIS player. Pin a song cover and a different playlist cover, resize both independently and keep just one next time you log in.
 
+Select a face during playback. **Motion** controls rotation and **Pin player** places a separate copy on your desktop. This silent capture shows the widgets playing, pausing and resuming together.
+
+![Six player widgets running from a single audio test signal](tide-playback.webp)
+
+[Still preview](tide-players.webp) · [Music options](MUSIC.md)
+
 | [Listening Room](MUSIC.md) | [Desktop widget editor](MUSIC.md#place-a-widget) |
 |---|---|
-| ![Local player with vinyl art, playlists, output, rate, repeat, shuffle and sleep](tide-room.webp) | ![Size, display, colors, corners, border and persistence](tide-designer.webp) |
+| ![Local player with cassette, playlists, output, rate, repeat, shuffle and sleep](tide-deck.webp) | ![Size, display, colors, corners, border and persistence](tide-designer.webp) |
 
-**43 desktop widget choices** include the compact player, vinyl, cover art, a record player, spectrum, images, clocks, countdowns, weather and system metrics. The separate 32-widget Canvas remains available. Weather and GitHub requests require explicit configuration. No music is bundled.
+**49 desktop widget choices** include the compact player, vinyl, cover art, a record player, spectrum, images, clocks, countdowns, weather and system metrics. The separate 32-widget Canvas remains available. Weather and GitHub requests require explicit configuration. No music is bundled.
 
 ![Aurelian with analog clock, now playing, a borderless picture and the spectrum](tide-listening.webp)
 
@@ -74,6 +116,9 @@ Open **Super + I → Control center → Listening Room**. Add local songs or cho
 | Super + S / Super + Alt + S | Copy / save a screenshot region | On |
 | Super + F6 / F7 / F8 / F9 | Quick settings / panel / window mode / system monitor | On |
 | Super + Alt + M / Super + Alt + U | Listening Room / desktop widgets | Off |
+| Super + Alt + H | Recent activity and its privacy controls | Off |
+| Super + Alt + K / L | Lock settings / window layouts | Off |
+| Super + Alt + C / G | Cinema settings / Gaming settings | Off |
 | Super + F10 / F11 / F12 | Capture Studio / Overview / Canvas | Off |
 
 Enable or remap optional keys under **Studio → Extensions**. Your own app shortcuts take priority.

@@ -128,6 +128,9 @@ def command(core, s):
 
 
 SLOTS = {
+    "Maximize work area": (0, 0, 4, 2),
+    "Wide right": (1, 0, 3, 2),
+    "Left rail": (0, 0, 1, 2),
     "Left half": (0, 0, 2, 2),
     "Right half": (2, 0, 2, 2),
     "Reading column": (1, 0, 2, 2),
@@ -156,6 +159,32 @@ def geometry(m, slot, gap):
     )
 
 
+def areas(m, percent, gap):
+    """Return two non-overlapping rectangles in logical screen coordinates."""
+    if type(percent) != int or not 15 <= percent <= 85:
+        raise ValueError("Use a split between 15 and 85 percent")
+    x, y, w, h = geometry(m, "Maximize work area", 0)
+    left = round(w * percent / 100)
+    if min(left, w - left, h) <= 2 * gap:
+        raise ValueError("Too little space for that gap")
+    return (x + gap, y + gap, left - 2 * gap, h - 2 * gap), (
+        x + left + gap,
+        y + gap,
+        w - left - 2 * gap,
+        h - 2 * gap,
+    )
+
+
+def position(core, addr, bounds):
+    selector = address(addr)
+    x, y, w, height = bounds
+    dispatch(core, 'window.float({action="set",window=' + selector + "})")
+    for mode, a, b in [("resize", w, height), ("move", x, y)]:
+        dispatch(
+            core, f"window.{mode}({{window={selector},x={a},y={b},relative=false}})"
+        )
+
+
 def snap(core, s):
     active = json.loads(core.control("-j", "activewindow"))
     if not active:
@@ -166,18 +195,66 @@ def snap(core, s):
         for m in json.loads(core.control("-j", "monitors"))
         if m["id"] == active["monitor"]
     )
-    dest = core.menu("Layout", [*SLOTS, "Return to tiling"])
+    dest = core.menu(
+        "Layout",
+        [
+            "Pair with another window",
+            "Custom left",
+            "Custom right",
+            *SLOTS,
+            "Return to tiling",
+        ],
+    )
     if not dest:
         return
     if dest == "Return to tiling":
         dispatch(core, 'window.float({action="unset",window=' + selector + "})")
         return
-    x, y, w, height = geometry(monitor, dest, s["sliders"]["Inside gap"])
-    dispatch(core, 'window.float({action="set",window=' + selector + "})")
-    for mode, a, b in [("resize", w, height), ("move", x, y)]:
-        dispatch(
-            core, f"window.{mode}({{window={selector},x={a},y={b},relative=false}})"
-        )
+    gap = s["sliders"]["Inside gap"]
+    if dest in SLOTS:
+        return position(core, active["address"], geometry(monitor, dest, gap))
+    other = None
+    if dest == "Pair with another window":
+        options = {
+            f"{i + 1}   {' '.join(title(c, s['plus']).split())[:75]}": c["address"]
+            for i, c in enumerate(clients(core))
+            if c["workspace"]["id"] == active["workspace"]["id"]
+            and c["address"] != active["address"]
+            and not c.get("hidden")
+            and not c.get("pinned")
+        }
+        if not options:
+            raise ValueError("Open another window on this workspace first")
+        other = options.get(core.menu("Right window", list(options)))
+        if not other:
+            return
+        address(other)
+    ratios = {
+        f"{n}%   /   {100 - n}%": n
+        for n in [
+            75,
+            70,
+            67,
+            60,
+            50,
+            40,
+            33,
+            30,
+            25,
+            *[
+                x
+                for x in range(15, 86)
+                if x not in (75, 70, 67, 60, 50, 40, 33, 30, 25)
+            ],
+        ]
+    }
+    percent = ratios.get(core.menu("Left / right split", list(ratios)))
+    if percent is None:
+        return
+    left, right = areas(monitor, percent, gap)
+    position(core, active["address"], right if dest == "Custom right" else left)
+    if other:
+        position(core, other, right)
 
 
 class Board(QListWidget):

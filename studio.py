@@ -69,7 +69,7 @@ QLabel#note {color:#a7bbc3;font-size:13px;}
 QPushButton,QLineEdit,QSpinBox,QComboBox,QPlainTextEdit,QListWidget {background:#1a272e;border:1px solid #304047;border-radius:8px;padding:9px 13px;}
 QPushButton:hover {background:#253842;border-color:ACC;}
 QPushButton#main {background:ACC;color:#0c181a;font-weight:bold;padding:10px 22px;}
-QPushButton#nav {text-align:left;padding:12px 14px;border:0;background:transparent;color:#adbec4;}
+QPushButton#nav {text-align:left;padding:8px 12px;border:0;background:transparent;color:#adbec4;}
 QPushButton#nav:checked,QPushButton#nav:hover {background:#1c3035;color:ACC;}
 QPushButton:focus,QLineEdit:focus,QPlainTextEdit:focus {border:1px solid ACC;}
 QListWidget::item {padding:12px;border-radius:6px;}
@@ -78,6 +78,10 @@ QCheckBox {spacing:8px;padding:4px;}
 QCheckBox::indicator {border:1px solid #53636c;border-radius:5px;width:17px;height:17px;}
 QCheckBox::indicator:checked {background:ACC;border:2px solid #24393f;}
 QScrollArea {border:0;}
+QTabWidget::pane {background:#16232a;border:1px solid #304047;border-radius:9px;}
+QTabWidget QStackedWidget>QWidget {background:#16232a;}
+QTabBar::tab {background:#1a272e;color:#adbec4;padding:10px 22px;margin-right:3px;border-top-left-radius:7px;border-top-right-radius:7px;}
+QTabBar::tab:selected {background:ACC;color:#0c181a;font-weight:bold;}
 QToolTip,QMenu,QAbstractItemView {background:#1b2930;color:#edf5f7;}
 """.replace("ACC", color)
 
@@ -408,6 +412,8 @@ class Studio(QWidget):
             "Panel & windows",
             "Extensions",
             "Control center",
+            "Lock screen",
+            "Play modes",
         ]
         for i, (title, method) in enumerate(
             zip(
@@ -421,11 +427,13 @@ class Studio(QWidget):
                     self.panel_page,
                     self.extensions,
                     self.center,
+                    self.lock_page,
+                    self.modes_page,
                 ],
             )
         ):
             tab = button(
-                f"0{i + 1}    {title.replace(chr(38), chr(38) * 2)}",
+                f"{i + 1:02d}    {title.replace(chr(38), chr(38) * 2)}",
                 lambda n=i: self.go(n),
                 "nav",
             )
@@ -443,7 +451,7 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   3.0", "note"))
+        nav.addWidget(label("  Desktop studio   4.0", "note"))
         self.go(page)
         self.preview()
 
@@ -606,7 +614,20 @@ class Studio(QWidget):
 
         editor(self, v)
 
+    def lock_page(self, v):
+        import afterhours
+
+        afterhours.lock_page(self, v)
+
+    def modes_page(self, v):
+        import afterhours
+
+        afterhours.modes_page(self, v)
+
     def layout_page(self, v):
+        import afterhours
+
+        afterhours.navigation(self, v)
         self.controls(
             v, list(d.LIMITS)[:7], ["Layout", "Panel", "Wallpaper fit"], d.TOGGLES[:3]
         )
@@ -733,7 +754,12 @@ class Studio(QWidget):
                 ),
                 ("SUPER+1…0", "Workspace 1–10"),
                 ("SUPER+SHIFT+1…0", "Move window"),
-                ("SUPER+ARROWS", "Focus"),
+                (
+                    "SUPER+ARROWS",
+                    "Left / right desktops · up / down focus"
+                    if self.s["plus"]["enabled"]["arrows"]
+                    else "Focus",
+                ),
                 ("SUPER+DRAG", "Left move  /  right resize"),
             ]
         ):
@@ -794,6 +820,11 @@ def run(action, core):
     )
     if action == "extensions":
         win.go(6)
+    if action == "locksmith":
+        win.go(8)
+    if action in ("cinema", "gaming"):
+        win.go(9)
+        win.modes.setCurrentIndex(int(action == "gaming"))
     if action == "panel":
         win.go(5)
     win.show()
