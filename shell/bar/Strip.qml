@@ -1,37 +1,195 @@
 import QtQuick
+import QtQuick.Controls
 import "../widgets"
 import "../Harbor.js" as H
 
 Item {
     id: bar
     property var report: ({})
+    property var stats: ({})
+    property var trayItems: []
+    property int attentionStatus: 2
+    property int passiveStatus: 0
     property color tint: report.skin?.accent ?? "#83efd0"
     signal launch(var args)
     signal toggle(int tab)
-    Rectangle {
+    signal menu(var entry, int x, int y)
+
+    // A primitive binding keeps delegates and open menus intact between telemetry ticks.
+    readonly property string layoutKey: JSON.stringify(report.order || [[], [], []])
+    readonly property var order: JSON.parse(layoutKey)
+    readonly property real available: Math.max(0, width - 48)
+    readonly property real total: left.natural + middle.natural + right.natural
+    // Reserve a usable area for each group even with dozens of tray icons.
+    function allocate(ideal) {
+        if (total <= available)
+            return ideal;
+        const floor = Math.min(132, available / 3);
+        const base = [left, middle, right].reduce((v, z) => v + Math.min(floor, z.natural), 0);
+        if (ideal <= floor)
+            return ideal;
+        return Math.floor(floor + (available - base) * (ideal - floor) / (total - base));
+    }
+    Zone {
+        id: left
+        index: 0
+        x: 14
+    }
+    Zone {
+        id: middle
+        index: 1
+        x: Math.max(left.x + left.width + 10, Math.min((bar.width - width) / 2, right.x - width - 10))
+    }
+    Zone {
+        id: right
+        index: 2
+        x: bar.width - 14 - width
+    }
+    component Zone: Rectangle {
+        id: zone
+        required property int index
+        readonly property real natural: modules.width > 0 ? modules.width + 10 : 0
+        objectName: "zone-" + index
+        color: "#ed0a171c"
         height: 38
         radius: 19
-        color: "#ed0a171c"
-        anchors {
-            left: parent.left
-            leftMargin: 14
-            verticalCenter: parent.verticalCenter
-        }
-        width: leftRow.width + 8
-        Row {
-            id: leftRow
-            anchors.centerIn: parent
-            spacing: 2
+        anchors.verticalCenter: parent.verticalCenter
+        width: bar.allocate(natural)
+        visible: width > 0
+        readonly property bool overflow: width < natural && width > 86
+        Repeater {
+            model: zone.overflow ? [-1, 1] : []
             Chip {
-                visible: H.flag(bar.report, "TIDE mark")
-                text: "≋  TIDE"
-                chosen: true
+                required property int modelData
+                objectName: modelData === -1 ? "previous" : "next"
+                width: 22
                 height: 30
-                accent: bar.tint
-                onClicked: bar.toggle(0)
+                x: modelData === -1 ? 4 : zone.width - 26
+                y: 4
+                text: modelData === -1 ? "‹" : "›"
+                enabled: modelData === -1 ? !viewport.atXBeginning : !viewport.atXEnd
+                opacity: enabled ? 1 : 0.4
+                onClicked: viewport.contentX = Math.max(0, Math.min(viewport.contentWidth - viewport.width, viewport.contentX + modelData * Math.max(30, viewport.width - 34)))
             }
+        }
+        Flickable {
+            id: viewport
+            anchors.centerIn: parent
+            width: Math.max(0, zone.width - (zone.overflow ? 56 : 10))
+            height: 34
+            clip: true
+            contentHeight: height
+            contentWidth: modules.width
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.HorizontalFlick
+            ScrollBar.horizontal: ScrollBar {
+                height: 3
+                policy: viewport.contentWidth > viewport.width ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+            }
+            Row {
+                id: modules
+                y: 2
+                spacing: 3
+                Repeater {
+                    model: bar.order[zone.index]
+                    delegate: Loader {
+                        id: cell
+                        required property string modelData
+                        objectName: modelData
+                        sourceComponent: {
+                            switch (modelData) {
+                            case "hyprland/workspaces":
+                                return workspaces;
+                            case "wlr/taskbar":
+                                return apps;
+                            case "tray":
+                                return tray;
+                            default:
+                                return button;
+                            }
+                        }
+                        Component {
+                            id: button
+                            Chip {
+                                readonly property string key: cell.modelData
+                                readonly property var r: bar.report
+                                readonly property var s: bar.stats
+                                height: 30
+                                width: text ? Math.min(implicitWidth, key === "mpris" ? 164 : 218) : 0
+                                visible: width > 0
+                                accent: bar.tint
+                                chosen: key === "harbor" || key === "custom/tide"
+                                text: {
+                                    switch (key) {
+                                    case "custom/tide":
+                                        return "≋  TIDE";
+                                    case "clock":
+                                        return [H.flag(r, "Date") && (bar.width > 1250 || !H.flag(r, "Clock")) ? r.date : "", H.flag(r, "Clock") ? r.clock : ""].filter(Boolean).join("    ");
+                                    case "mpris":
+                                        return r.music?.title ? "♫  " + r.music.title : "";
+                                    case "cpu":
+                                        return s.cpu === undefined ? "" : "CPU  " + Math.round(s.cpu) + "%";
+                                    case "memory":
+                                        return s.total ? "RAM  " + Math.round(100 * (1 - s.free / s.total)) + "%" : "";
+                                    case "network":
+                                        return r.net ? "Online" : "Offline";
+                                    case "bluetooth":
+                                        return "Bluetooth";
+                                    case "pulseaudio":
+                                        return r.sound ? "♪  " + r.sound : "";
+                                    case "backlight":
+                                        return r.brightness ? "☀  " + r.brightness : "";
+                                    case "battery":
+                                        return r.battery >= 0 ? r.battery + "%" : "";
+                                    case "custom/controls":
+                                        return "☰";
+                                    case "custom/power":
+                                        return "Power";
+                                    case "harbor":
+                                        return "Harbor";
+                                    default:
+                                        return "";
+                                    }
+                                }
+                                onClicked: {
+                                    switch (key) {
+                                    case "cpu":
+                                    case "battery":
+                                        bar.launch(["monitor"]);
+                                        break;
+                                    case "memory":
+                                        bar.launch(["monitor", "ram"]);
+                                        break;
+                                    case "pulseaudio":
+                                        bar.launch(["sound"]);
+                                        break;
+                                    case "custom/power":
+                                        bar.launch(["power"]);
+                                        break;
+                                    case "bluetooth":
+                                    case "backlight":
+                                    case "network":
+                                    case "custom/controls":
+                                        bar.launch(["control"]);
+                                        break;
+                                    default:
+                                        bar.toggle(0);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: workspaces
+        Row {
+            spacing: 2
             Repeater {
-                model: H.flag(bar.report, "Workspaces") ? bar.report.spaces : []
+                readonly property string snapshot: JSON.stringify(bar.report.spaces || [])
+                model: JSON.parse(snapshot)
                 Chip {
                     required property int modelData
                     width: 30
@@ -44,24 +202,16 @@ Item {
             }
         }
     }
-    Rectangle {
-        color: "#ed0a171c"
-        height: 38
-        radius: 19
-        anchors.centerIn: parent
-        width: middle.width + 8
+    Component {
+        id: apps
         Row {
-            id: middle
-            anchors.centerIn: parent
-            spacing: 4
-            Chip {
-                visible: H.flag(bar.report, "Clock")
-                text: (H.flag(bar.report, "Date") && bar.width > 1250 ? bar.report.date + "    " : "") + (bar.report.clock || "")
-                height: 30
-                onClicked: bar.toggle(0)
-            }
+            spacing: 2
             Repeater {
-                model: H.flag(bar.report, "Running apps") && bar.width > 1150 ? (bar.report.windows || []).slice(0, 3) : []
+                readonly property string snapshot: JSON.stringify((bar.report.windows || []).slice(0, bar.report.opts?.bar_order ? undefined : bar.width > 1150 ? 3 : 0).map(w => ({
+                            app: w.app,
+                            id: w.id
+                        })))
+                model: JSON.parse(snapshot)
                 Chip {
                     required property var modelData
                     text: modelData.app.slice(0, 2).toUpperCase()
@@ -70,59 +220,13 @@ Item {
                     onClicked: bar.launch(H.go("focus", modelData.id))
                 }
             }
-            Chip {
-                visible: bar.width > 1330 && H.flag(bar.report, "Media title") && !!bar.report.music?.title
-                height: 30
-                text: "♫   " + (bar.report.music?.title || "")
-                width: 155
-                onClicked: bar.toggle(0)
-            }
         }
     }
-    Rectangle {
-        anchors {
-            right: parent.right
-            rightMargin: 14
-            verticalCenter: parent.verticalCenter
-        }
-        height: 38
-        radius: 19
-        color: "#ed0a171c"
-        width: rightRow.width + 8
-        Row {
-            id: rightRow
-            anchors.centerIn: parent
-            spacing: 3
-            Chip {
-                visible: bar.width > 1000 && H.flag(bar.report, "Network")
-                height: 30
-                text: bar.report.net ? "Online" : "Offline"
-                onClicked: bar.launch(["control"])
-            }
-            Chip {
-                visible: bar.width > 900 && !!bar.report.sound
-                height: 30
-                text: "♪  " + (bar.report.sound || "")
-                onClicked: bar.launch(["sound"])
-            }
-            Chip {
-                visible: bar.report.battery >= 0 && bar.width > 960
-                height: 30
-                text: bar.report.battery + "%"
-                onClicked: bar.launch(["monitor"])
-            }
-            Chip {
-                height: 30
-                text: "Harbor"
-                accent: bar.tint
-                chosen: true
-                onClicked: bar.toggle(0)
-            }
-            Chip {
-                height: 30
-                text: "☰"
-                onClicked: bar.launch(["control"])
-            }
+    Component {
+        id: tray
+        Tray {
+            bar: barRoot
         }
     }
+    readonly property Item barRoot: bar
 }
