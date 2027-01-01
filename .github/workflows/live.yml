@@ -2,7 +2,7 @@ name: Horizon live ISO
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/live.yml', 'live_iso.sh']
+    paths: ['live_iso.sh', 'live_probe.py', 'live_vm.sh']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,22 +27,10 @@ jobs:
           '
           cd out
           sha256sum --check SHA256SUMS
-      - name: Boot the ISO in QEMU and check the live user installation
-        timeout-minutes: 15
+      - name: Check single-asset size
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios
-          qemu-system-x86_64 -accel tcg -cpu max -m 4096 -smp 2 -vga virtio -display none -nic none \
-            -serial file:boot.log -cdrom out/tide-horizon-*.iso -boot d -no-reboot &
-          pid=$!
-          trap 'kill "$pid" || true' EXIT
-          for i in {1..130}; do
-            if grep -qs TIDE_READY boot.log; then cat boot.log; exit 0; fi
-            kill -0 "$pid" || break
-            sleep 5
-          done
-          cat boot.log
-          exit 1
+          stat -c '%s %n' out/*.iso
+          test "$(stat -c %s out/*.iso)" -lt 2147483648
       - uses: actions/upload-artifact@v4
         with:
           name: tide-horizon-live
@@ -50,8 +38,41 @@ jobs:
           retention-days: 14
           compression-level: 0
           if-no-files-found: error
-  sign:
+  boot:
     needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [UEFI, BIOS]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tide-horizon-live
+          path: out
+      - name: Prepare isolated QEMU with Mesa, virtual audio and OVMF
+        run: |
+          (cd out && sha256sum --check SHA256SUMS)
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-gui seabios ovmf xvfb xauth libgl1-mesa-dri python3-pil acl
+          if [[ -c /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+      - name: Test firmware, live session, outputs and sound
+        env:
+          BOOT_MODE: ${{ matrix.firmware }}
+        run: bash live_vm.sh "$BOOT_MODE" out/tide-horizon-*.iso
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-${{ matrix.firmware }}
+          path: '${{ matrix.firmware }}.png'
+          retention-days: 7
+          if-no-files-found: ignore
+  sign:
+    needs: [image, boot]
     runs-on: ubuntu-latest
     permissions:
       contents: read
