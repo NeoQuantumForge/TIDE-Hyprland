@@ -18,3 +18,25 @@ function go(action, value) {
 function flag(d, key) {
     return !!(d.flags && d.flags[key])
 }
+
+// Keep the user's connector preference while a dock is unplugged.
+function mainScreen(screens, name) {
+    for (let i = 0; name && i < screens.length; i++)
+        if (screens[i].name === name) return screens[i]
+    return screens.length ? screens[0] : null
+}
+function panels(screens, main, multi) {
+    return multi ? Array.from(screens) : main ? [main] : []
+}
+function forScreen(state, name) {
+    const output = state.outputs?.[name]
+    if (!output) return state
+    const active = output.active
+    const local = !!state.opts?.local_apps
+    const windows = (state.windows || []).filter(w => !local || w.monitor === output.id)
+    const occupied = new Set(windows.map(w => w.ws))
+    const spaces = (state.spaces || []).filter(n =>
+        !local || occupied.has(n) || (n <= 5 && flag(state,"Keep 1–5")))
+    if (active >= 1 && active <= 10 && !spaces.includes(active)) spaces.push(active)
+    return Object.assign({},state,{active, windows, spaces: spaces.sort((a,b) => a-b)})
+}
