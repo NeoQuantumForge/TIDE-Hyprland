@@ -1,0 +1,28 @@
+name: Arch desktop checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offscreen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Arch test dependencies
+        shell: bash
+        run: |
+          pacman -Syu --noconfirm --needed python python-psutil pyside6 qt6-multimedia-ffmpeg qt6-svg qt6-imageformats hyprland rofi ttf-dejavu ffmpeg playerctl cava
+          useradd -m tester
+      - name: Check scripts and isolated GUI suites
+        shell: bash
+        run: |
+          bash -n install.sh
+          runuser -u tester -- python3 test_tide.py
+          runuser -u tester -- python3 test_v3.py
