@@ -381,7 +381,7 @@ class Studio(QWidget):
         nav.setContentsMargins(18, 27, 18, 22)
         nav.setSpacing(7)
         nav.addWidget(label(" ≋ TIDE", "brand"))
-        nav.addSpacing(28)
+        nav.addSpacing(6)
         nav.addWidget(label("   DESKTOP", "section"))
         nav.addSpacing(7)
         main = QVBoxLayout()
@@ -407,6 +407,7 @@ class Studio(QWidget):
             "Key guide",
             "Panel & windows",
             "Extensions",
+            "Control center",
         ]
         for i, (title, method) in enumerate(
             zip(
@@ -419,6 +420,7 @@ class Studio(QWidget):
                     self.help_page,
                     self.panel_page,
                     self.extensions,
+                    self.center,
                 ],
             )
         ):
@@ -441,7 +443,7 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   2.0", "note"))
+        nav.addWidget(label("  Desktop studio   3.0", "note"))
         self.go(page)
         self.preview()
 
@@ -594,6 +596,11 @@ class Studio(QWidget):
             grid.addWidget(w, len(sliders) + len(choices) + i // 2, i % 2)
         v.addLayout(grid)
 
+    def center(self, v):
+        import center
+
+        center.build(self, v)
+
     def panel_page(self, v):
         from panel import editor
 
@@ -666,12 +673,14 @@ class Studio(QWidget):
         if self.list.count():
             self.list.setCurrentRow(0)
 
-    def edit(self, new):
+    def edit(self, new, key=None):
         i = self.list.currentRow()
         cs = self.s["combos"]
         if not new and i < 0:
             return
         dlg = Edit(self, {} if new else cs[i])
+        if key:
+            dlg.hotkey.setText(key)
         if dlg.exec():
             if new:
                 cs.append(dlg.result_data)

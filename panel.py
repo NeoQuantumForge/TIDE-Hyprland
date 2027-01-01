@@ -652,6 +652,16 @@ class Desktop(QWidget):
                         ink,
                     )
                 )
+            groups = [
+                [i for mod in self.bar["modules-" + pos] for i in items[mod]]
+                for pos in ("left", "center", "right")
+            ]
+            span = [sum(i[1] for i in g) + 24 if g else 0 for g in groups]
+            room = max(width, 2 * max(span[0], span[2]) + span[1] + 60)
+            if room > width:
+                p.scale(width / room, width / room)
+                y = y * room / width if top else (y + 49) * room / width - 49
+                width = room
             for pos in ("left", "center", "right"):
                 group = [i for mod in self.bar["modules-" + pos] for i in items[mod]]
                 if not group:

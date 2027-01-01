@@ -29,6 +29,10 @@ ASSETS = (
     "capture.py",
     "desk.py",
     "canvas.py",
+    "listening.py",
+    "instruments.py",
+    "soundstage.py",
+    "center.py",
     "packs.json",
     "design.py",
     "studio.py",
@@ -555,6 +559,10 @@ def supervisor():
                         and s["plus"]["enabled"]["dashboard"]
                     ):
                         open_app([BIN, "canvas"])
+                    if (ROOT / "widgets.json").is_file() and (
+                        ROOT / "widgets.json"
+                    ).stat().st_size > 2:
+                        open_app([BIN, "restore-widgets"])
                     widget = s["choices"]["Startup widget"]
                     if widget != "None":
                         open_app([BIN, "clock" if widget == "Clock" else "wave"])
@@ -595,6 +603,10 @@ def main(argv):
         os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
     if action == "install":
         install("--activate" in args)
+    elif action in ("music", "widgets", "restore-widgets"):
+        import listening
+
+        listening.run(sys.modules[__name__], action)
     elif action == "personal":
         recover()
     elif action == "restore":

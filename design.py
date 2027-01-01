@@ -270,6 +270,7 @@ hl.config({{
  animations={{enabled={b("Animations")}}},misc={{disable_hyprland_logo=true,force_default_wallpaper=-1}},
  input={{kb_layout="{s["keyboard"]}",kb_options="{"grp:alt_shift_toggle" if "," in s["keyboard"] else ""}",touchpad={{natural_scroll={b("Natural scrolling")}}}}}
 }})
+hl.window_rule({{name="tide-widget",match={{title="^TIDE-widget-[0-9a-f]+$",class="^tide-listening$"}},float=true,pin=true,border_size=0,rounding=0,no_shadow=true,no_blur=true}})
 hl.window_rule({{name="tide-pin",match={{class="^tide-pin$"}},float=true,pin=true,border_size=0,rounding=0,no_shadow=true,no_blur=true}})
 hl.window_rule({{name="tide-float",match={{class="^tide-float$"}},float=true,center=true}})
 hl.on("hyprland.start",function() hl.exec_cmd('{CLI}start') end)
@@ -414,6 +415,10 @@ def panel_config(s):
         ("Quick settings", "custom/controls"),
         ("Power menu", "custom/power"),
     )
+    visible = set(left + center + right)
+    left, center, right = [
+        [m for m in strip if m in visible] for strip in s["plus"]["strips"]
+    ]
     ws = {
         "format": "{name}",
         "sort-by": "number",

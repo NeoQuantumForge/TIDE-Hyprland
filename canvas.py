@@ -155,6 +155,7 @@ class Canvas(QWidget):
         self.enabled = set(s["plus"]["widgets"])
         self.frames = {}
         self.fields = {}
+        self.plots = {}
         self.start = None
         self.deadline = None
         self.feed = None
@@ -216,6 +217,12 @@ class Canvas(QWidget):
                 )
                 self.fields[k] = title
                 box.addWidget(title, 1)
+            if k in ("CPU", "Memory", "Download", "Upload"):
+                plot = m.Plot("#" + s["themes"][s["theme"]]["accent"])
+                plot.setMinimumHeight(70)
+                plot.network = k in ("Download", "Upload")
+                self.plots[k] = plot
+                box.addWidget(plot)
             if k == "Timer":
                 self.minutes = QSpinBox()
                 self.minutes.setRange(1, 720)
@@ -287,7 +294,7 @@ class Canvas(QWidget):
         if self.enabled - SYSTEM - CLOCKS:
             self.feed = m.Feed(
                 self,
-                lambda data: self.update_fields(metrics(data)) if data else None,
+                lambda data: self.measure(data) if data else None,
                 True,
             )
             self.feed.interval = 5 if s["plus"]["mode"] == "Battery saver" else 2
@@ -295,6 +302,24 @@ class Canvas(QWidget):
             self.worker = ThreadPoolExecutor(max_workers=1)
         self.tick()
         QTimer.singleShot(0, self.restore)
+
+    def measure(self, data):
+        values = metrics(data)
+        self.update_fields(values)
+        link = data["links"].get(m.default_link(data["links"]), {})
+        now = time.monotonic()
+        for k, plot in self.plots.items():
+            if k in ("CPU", "Memory"):
+                try:
+                    val = float(values[k].strip("% "))
+                except ValueError:
+                    val = None
+            else:
+                val = link.get("rx" if k == "Download" else "tx")
+            plot.points = [pt for pt in plot.points if now - pt[0] < 60] + [
+                (now, val, None)
+            ]
+            plot.update()
 
     def update_fields(self, data):
         for key, value in data.items():

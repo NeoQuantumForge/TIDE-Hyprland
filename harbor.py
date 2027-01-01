@@ -8,6 +8,8 @@ import time
 
 # key, display name, dispatch command. User app groups always have priority.
 TOOLS = {
+    "music": ("SUPER+ALT+M", "Listening Room", "music"),
+    "widgets": ("SUPER+ALT+U", "Desktop widgets", "widgets"),
     "shot": ("SUPER+ALT+S", "Save a region to Pictures", "shot"),
     "full": ("SUPER+CTRL+S", "Save all displays", "full"),
     "capture-tools": ("SUPER+F10", "Capture studio", "capture-tools"),
@@ -83,11 +85,31 @@ WIDGETS = (
 )
 
 
+MODULES = [
+    "custom/tide",
+    "hyprland/workspaces",
+    "wlr/taskbar",
+    "clock",
+    "mpris",
+    "cpu",
+    "memory",
+    "tray",
+    "network",
+    "bluetooth",
+    "pulseaudio",
+    "backlight",
+    "battery",
+    "custom/controls",
+    "custom/power",
+]
+
+
 def defaults():
     return dict(
         enabled={k: k == "shot" for k in (*TOOLS, *OPTIONS)},
         keys={k: v[0] for k, v in TOOLS.items()},
         mode="Personal",
+        strips=[MODULES[:2], MODULES[2:7], MODULES[7:]],
         blur=3,
         time_size=54,
         outputs={},
@@ -126,6 +148,13 @@ def validate(s):
     p = s["plus"]
     if set(p) != set(defaults()) or p["mode"] not in MODES:
         raise ValueError("Unknown desktop settings")
+    if (
+        not isinstance(p["strips"], list)
+        or len(p["strips"]) != 3
+        or not all(type(x) == list for x in p["strips"])
+        or sorted(sum(p["strips"], [])) != sorted(MODULES)
+    ):
+        raise ValueError("Invalid panel order")
     for k, lo, hi in [
         ("blur", 0, 8),
         ("time_size", 20, 100),

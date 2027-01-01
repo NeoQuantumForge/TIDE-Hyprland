@@ -224,6 +224,87 @@ class Board(QListWidget):
         self.owner.refresh()
 
 
+from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox, QGraphicsOpacityEffect
+from PySide6.QtCore import QPropertyAnimation, QRectF
+from PySide6.QtGui import QPainter, QColor, QPainterPath, QPen
+
+
+class Miniature(QWidget):
+    """Repaint the actual window geometry over the current wallpaper."""
+
+    def __init__(self, view, number):
+        super().__init__()
+        self.view = view
+        self.number = number
+        self.setMinimumHeight(60)
+        self.setMaximumHeight(220)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def mousePressEvent(self, event):
+        self.view.buttons[self.number].click()
+
+    def paintEvent(self, e):
+        v = self.view
+        n = self.number
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()), 12, 12)
+        p.setClipPath(path)
+        p.fillRect(self.rect(), QColor("#0a191e"))
+        if v.back.isChecked() and not v.wall.isNull():
+            pix = v.wall.scaled(
+                self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation
+            )
+            p.drawPixmap(
+                (self.width() - pix.width()) // 2,
+                (self.height() - pix.height()) // 2,
+                pix,
+            )
+        p.fillRect(self.rect(), QColor(4, 15, 19, 78 if n == v.active else 139))
+        for c in v.visible:
+            if c["workspace"]["id"] != n or not c.get("size") or not c.get("at"):
+                continue
+            m = v.outputs.get(c.get("monitor"))
+            if not m:
+                continue
+            mw, mh = m["width"], m["height"]
+            if m.get("transform", 0) % 2:
+                mw, mh = mh, mw
+            sx = self.width() * m["scale"] / mw
+            sy = self.height() * m["scale"] / mh
+            r = QRectF(
+                (c["at"][0] - m["x"]) * sx,
+                (c["at"][1] - m["y"]) * sy,
+                c["size"][0] * sx,
+                c["size"][1] * sy,
+            )
+            sub = QPainterPath()
+            sub.addRoundedRect(r, 5, 5)
+            p.save()
+            p.setClipPath(sub, Qt.IntersectClip)
+            icon = v.images.get(c["address"])
+            if icon:
+                p.drawPixmap(r.toRect(), icon.pixmap(600, 360))
+            else:
+                p.fillRect(r, QColor(12, 28, 36, 208))
+                size = min(36, int(min(r.width(), r.height()) * 0.6))
+                if size > 0:
+                    a = QIcon.fromTheme(c["class"].lower())
+                    a.paint(
+                        p,
+                        int(r.center().x() - size / 2),
+                        int(r.center().y() - size / 2),
+                        size,
+                        size,
+                    )
+            p.restore()
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor(v.tint if n == v.active else "#90aeb2"), 1))
+            p.drawPath(sub)
+        p.end()
+
+
 class Overview(QWidget):
     def __init__(self, core, s):
         super().__init__()
@@ -250,9 +331,37 @@ class Overview(QWidget):
             "note",
         )
         v.addWidget(self.info)
+        self.outputs = {}
+        self.visible = []
+        self.active = 0
+        self.tint = "#" + s["themes"][s["theme"]]["accent"]
+        self.motion = s["flags"]["Animations"]
+        self.wall = QPixmap(
+            str(core.wall(s["themes"][s["theme"]]["wall"]))
+        ).scaledToWidth(850, Qt.SmoothTransformation)
+        self.occupied = QCheckBox("Occupied only")
+        self.occupied.setChecked(True)
+        self.back = QCheckBox("Wallpaper")
+        self.back.setChecked(True)
+        self.columns = QSpinBox()
+        self.columns.setRange(1, 5)
+        self.columns.setValue(3)
+        self.output = QComboBox()
+        self.output.addItem("All displays", None)
+        self.extra = row(
+            self.occupied,
+            self.back,
+            None,
+            self.output,
+            label("Columns", "note"),
+            self.columns,
+        )
+        v.addLayout(self.extra)
         self.boards = {}
+        self.mini = {}
+        self.grid = QGridLayout()
+        self.grid.setSpacing(9)
         self.buttons = {}
-        grid = QGridLayout()
         for n in range(1, 11):
             b = Board(self, n)
             self.boards[n] = b
@@ -263,9 +372,24 @@ class Overview(QWidget):
             btn = button(str(n) + "    " + self.p["labels"].get(str(n), ""), go)
             QShortcut(QKeySequence("Alt+" + str(n % 10)), self, activated=go)
             self.buttons[n] = btn
-            grid.addWidget(btn, ((n - 1) // 5) * 2, (n - 1) % 5)
-            grid.addWidget(b, ((n - 1) // 5) * 2 + 1, (n - 1) % 5)
-        v.addLayout(grid)
+            self.mini[n] = Miniature(self, n)
+            b.setMinimumHeight(48)
+            b.setIconSize(QSize(28, 28))
+            b.setStyleSheet(
+                "QListWidget{background:#142128;border:1px solid #263b44;border-radius:10px;padding:3px} QListWidget::item{padding:3px;}"
+            )
+        from PySide6.QtWidgets import QScrollArea
+
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        container = QWidget()
+        container.setLayout(self.grid)
+        area.setWidget(container)
+        v.addWidget(area, 1)
+        self.columns.valueChanged.connect(self.rearrange)
+        self.occupied.toggled.connect(self.rearrange)
+        self.back.toggled.connect(lambda: [z.update() for z in self.mini.values()])
+        self.output.currentIndexChanged.connect(self.refilter)
         self.filter.textChanged.connect(self.search)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -274,6 +398,33 @@ class Overview(QWidget):
             self.snapshots()
         self.refresh()
         self.timer.start(1400)
+
+    def refilter(self):
+        self.data = None
+        self.refresh()
+
+    def rearrange(self, *args):
+        while self.grid.count():
+            self.grid.takeAt(0)
+        ids = [
+            n
+            for n, b in self.boards.items()
+            if b.count() or self.active == n or not self.occupied.isChecked()
+        ]
+        cols = min(self.columns.value(), max(1, len(ids)))
+        for r in range(30):
+            self.grid.setRowStretch(r, 0)
+        for n, b in self.boards.items():
+            for j, item in enumerate([self.buttons[n], self.mini[n], b]):
+                if n not in ids:
+                    item.hide()
+                if n in ids:
+                    i = ids.index(n)
+                    self.grid.addWidget(item, i // cols * 3 + j, i % cols)
+                    item.show()
+                    self.grid.setRowStretch(i // cols * 3 + j, [0, 5, 3][j])
+                    self.mini[n].setMinimumHeight(120)
+            self.mini[n].update()
 
     def snapshots(self):
         # Only the visible pixels on currently mapped outputs are available to grim.
@@ -285,7 +436,7 @@ class Overview(QWidget):
                 for m in json.loads(self.core.control("-j", "monitors"))
             }
             pic = QPixmap()
-            if not pic.loadFromData(capture.grab()):
+            if not active or not pic.loadFromData(capture.grab()):
                 return
             monitors = json.loads(self.core.control("-j", "monitors"))
             left = min(m["x"] for m in monitors)
@@ -303,7 +454,7 @@ class Overview(QWidget):
                     round(height * scale),
                 )
                 self.images[c["address"]] = QIcon(
-                    pix.scaled(156, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    pix.scaled(600, 360, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                 )
         except (ValueError, RuntimeError, OSError, sp.SubprocessError) as e:
             self.info.setText(str(e)[:120])
@@ -329,16 +480,52 @@ class Overview(QWidget):
             return
         try:
             current = json.loads(self.core.control("-j", "activeworkspace"))["id"]
+            rows = [
+                c
+                for c in clients(self.core)
+                if not (
+                    c.get("class") == "tide-listening"
+                    and c.get("title", "").startswith("TIDE-widget-")
+                )
+            ]
+            try:
+                displays = json.loads(self.core.control("-j", "monitors"))
+                self.outputs = {m["id"]: m for m in displays}
+                ids = [self.output.itemData(i) for i in range(1, self.output.count())]
+                if list(self.outputs) != ids:
+                    prev = self.output.currentData()
+                    self.output.blockSignals(True)
+                    self.output.clear()
+                    self.output.addItem("All displays", None)
+                    for mid, m in self.outputs.items():
+                        self.output.addItem(m["name"], mid)
+                    self.output.setCurrentIndex(max(0, self.output.findData(prev)))
+                    self.output.blockSignals(False)
+            except (StopIteration, ValueError, KeyError, RuntimeError, OSError):
+                self.outputs = {}
+            self.visible = [
+                c
+                for c in rows
+                if self.output.currentData() is None
+                or self.output.currentData() == c.get("monitor")
+            ]
             entries = [
                 (c["workspace"]["id"], c["address"], title(c, self.p), c["class"])
-                for c in clients(self.core)
+                for c in self.visible
             ]
         except Exception as e:
             self.info.setText(str(e)[:125])
             return
-        if self.data == (current, entries):
+        snapshot = (
+            current,
+            entries,
+            [(c.get("at"), c.get("size"), c.get("monitor")) for c in self.visible],
+            self.outputs,
+        )
+        if self.data == snapshot:
             return
-        self.data = current, entries
+        self.data = snapshot
+        self.active = current
         for n, b in self.boards.items():
             b.clear()
             btn = self.buttons[n]
@@ -353,6 +540,16 @@ class Overview(QWidget):
             item.setData(Qt.UserRole, addr)
             self.boards[n].addItem(item)
         self.search()
+        self.rearrange()
+        if self.motion and current in self.mini and self.isVisible():
+            card = self.mini[current]
+            effect = QGraphicsOpacityEffect(card)
+            card.setGraphicsEffect(effect)
+            fade = QPropertyAnimation(effect, b"opacity", effect)
+            fade.setDuration(175)
+            fade.setStartValue(0.55)
+            fade.setEndValue(1.0)
+            fade.start()
 
 
 class Devices(QWidget):
