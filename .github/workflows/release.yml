@@ -1,0 +1,115 @@
+name: Publish verified live ISO
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Horizon live ISO run number from the actions/runs/ URL
+        required: true
+        type: string
+      tag:
+        description: New version tag
+        required: true
+        type: string
+        default: v5.0.0
+permissions:
+  contents: read
+concurrency:
+  group: tide-live-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+      attestations: read
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Require the tested main build and verify its original bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[1-9][0-9]+$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
+          jq -e '.path == ".github/workflows/live.yml" and .head_branch == "main" and .conclusion == "success" and .head_repository.full_name == env.GH_REPO and (.event == "push" or .event == "workflow_dispatch")' run.json
+          sha=$(jq -r .head_sha run.json)
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          # Keep the tag at the reviewed head. Only release plumbing or prose may differ.
+          if [[ "$sha" != "$GITHUB_SHA" ]]; then
+            gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" > compare.json
+            jq -e '.status == "ahead" and (.files|length)<300 and all(.files[]; (.filename == ".github/workflows/release.yml" or (.filename|endswith(".md"))) and .status != "renamed")' compare.json
+          fi
+          gh run download "$RUN_ID" --name tide-horizon-live --dir image
+          cd image
+          files=(tide-horizon-*.iso)
+          [[ ${#files[@]} == 1 ]]
+          iso=${files[0]}
+          [[ "$iso" =~ ^tide-horizon-[0-9.]+-x86_64\.iso$ && -f "$iso" && ! -L "$iso" ]]
+          test "$(stat -c %s "$iso")" -lt 2147483648
+          sha256sum "$iso" | cmp - SHA256SUMS
+          hash=$(cut -d' ' -f1 SHA256SUMS)
+          gh attestation download "$iso" --repo "$GH_REPO"
+          mv "sha256:$hash.jsonl" "$iso.sigstore.jsonl"
+          gh attestation verify "$iso" --repo "$GH_REPO" --bundle "$iso.sigstore.jsonl" \
+            --signer-workflow "$GH_REPO/.github/workflows/live.yml" --source-ref refs/heads/main \
+            --source-digest "$sha" --deny-self-hosted-runners
+          echo "ISO=$iso" >> "$GITHUB_ENV"
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "HASH=$hash" >> "$GITHUB_ENV"
+      - name: Stage and validate all three assets before making the release public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd image
+          cat > ../notes.md <<EOF
+          **Download [the x86_64 ISO](https://github.com/$GH_REPO/releases/download/$TAG/$ISO)** from Assets. The source archives contain code only.
+
+          The live desktop starts with Aurelian, Coast, Lagoon and Waybar. Optional features stay off. Boot it in a VM with at least 4 GiB RAM, 3D acceleration and Secure Boot off. The temporary username and password are both **tide**. Changes disappear on shutdown. This is live media for evaluation. No disk installer starts.
+
+          **Verification** · Download the ISO, SHA256SUMS and the Sigstore bundle into an empty directory. Run the following commands there.
+
+          ~~~bash
+          sha256sum --check SHA256SUMS
+          gh attestation verify "$ISO" --repo "$GH_REPO" --bundle "$ISO.sigstore.jsonl" --signer-workflow "$GH_REPO/.github/workflows/live.yml" --source-ref refs/heads/main --source-digest "$SOURCE_SHA" --deny-self-hosted-runners
+          ~~~
+
+          SHA-256 · $HASH
+
+          [Image source](https://github.com/$GH_REPO/commit/$SOURCE_SHA) · [Build and virtual BIOS / UEFI tests](https://github.com/$GH_REPO/actions/runs/$RUN_ID) · [Hardware checklist](https://github.com/$GH_REPO/blob/$TAG/VALIDATION.md)
+
+          VM checks do not certify physical graphics, sound, Wi-Fi, Bluetooth or suspend on your laptop. TIDE code is MIT licensed. Bundled software and artwork keep their own terms.
+          EOF
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
+            echo "A tag already exists. Refusing to replace it."
+            exit 1
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "TIDE ${TAG#v} · Horizon" \
+            --notes-file ../notes.md "$ISO" SHA256SUMS "$ISO.sigstore.jsonl"
+          id=$(gh api "repos/$GH_REPO/releases" | jq -r '.[] | select(.tag_name == env.TAG and .draft and .target_commitish == env.GITHUB_SHA) | .id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/releases/$id" > ../draft.json
+          jq -e '(.assets|length)==3 and all(.assets[]; .state=="uploaded")' ../draft.json
+          for name in "$ISO" SHA256SUMS "$ISO.sigstore.jsonl"; do
+            digest=$(sha256sum "$name" | cut -d' ' -f1)
+            jq -e --arg name "$name" --arg expected "sha256:$digest" 'any(.assets[]; .name==$name and .digest==$expected)' ../draft.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$id" -F draft=false --jq .html_url
+      - name: Download the public assets without authentication and compare every byte
+        run: |
+          set -euo pipefail
+          mkdir public
+          cd public
+          for name in "$ISO" SHA256SUMS "$ISO.sigstore.jsonl"; do
+            curl --fail --location --silent --show-error --retry 6 --retry-all-errors \
+              --proto '=https' -o "$name" "https://github.com/$GH_REPO/releases/download/$TAG/$name"
+            cmp "../image/$name" "$name"
+          done
+          sha256sum --check SHA256SUMS
+          echo "Verified https://github.com/$GH_REPO/releases/tag/$TAG · $HASH" >> "$GITHUB_STEP_SUMMARY"
