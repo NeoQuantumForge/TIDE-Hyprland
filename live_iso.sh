@@ -24,14 +24,14 @@ iso_name="tide-horizon"
 iso_application="TIDE 5.0 Horizon live desktop"
 iso_publisher="TIDE <https://github.com/NeoQuantumForge/TIDE-Hyprland>"
 airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '4' '-b' '1M')
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '17' '-b' '1M')
 PROFILE
     mkdir -p "$fs/opt/tide" "$fs/etc/skel" "$units/getty@tty1.service.d" "$units/multi-user.target.wants"
     (cd "$src"; /usr/bin/python3 -EsB - "$fs/opt/tide" <<'PY'
 from pathlib import Path
 import shutil, sys
 import tide
-for name in set(tide.ASSETS) | {"install.sh"}:
+for name in set(tide.ASSETS) | {"install.sh", "live_probe.py"}:
     origin = Path(name)
     if not origin.resolve().is_relative_to(Path.cwd()) or origin.is_symlink():
         raise ValueError(name)
@@ -82,15 +82,21 @@ Type=oneshot
 ExecStart=/usr/bin/bash /opt/tide/live-check
 StandardOutput=tty
 TTYPath=/dev/ttyS0
-TimeoutStartSec=330
+TimeoutStartSec=640
 [Install]
 WantedBy=multi-user.target
 SERVICE
     cat > "$fs/opt/tide/live-check" <<'CHECK'
-echo TIDE_BOOT
+if [[ -d /sys/firmware/efi ]]; then echo TIDE_BOOT_UEFI; else echo TIDE_BOOT_BIOS; fi
 for i in {1..150}; do
     if [[ -f /home/tide/.config/hypr/hyprland.lua && -x /home/tide/.local/bin/tide ]]; then
         echo TIDE_READY
+        if [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == TIDE-QA ]]; then
+            uid=$(id -u tide)
+            runuser -u tide -- env HOME=/home/tide PATH=/home/tide/.local/bin:/usr/bin \
+                XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+                /usr/bin/python3 -uEs /opt/tide/live_probe.py 2>&1 || echo TIDE_PROBE_FAILED
+        fi
         exit 0
     fi
     sleep 2
