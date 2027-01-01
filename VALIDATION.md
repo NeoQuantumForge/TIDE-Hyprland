@@ -17,6 +17,18 @@ The 151 local checks include 56 desktop, 21 widget, 23 playback and task, 47 Har
 
 Use the [desktop run](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) for hosted signing and container results and the [live ISO run](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/live.yml) for the actual image and QEMU check. These are separate from local results. Bare-metal installation on each distribution, physical monitor and GPU behavior and a real upgrade of a personal machine remain unverified.
 
+### Hosted results for [b501911](https://github.com/NeoQuantumForge/TIDE-Hyprland/commit/b5019117ea0c9550688562b2945c04f8064901c6)
+
+| Run | Observed result |
+|---|---|
+| [Arch checks](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/runs/53202172671) | All 151 tests passed on the hosted Arch runner. |
+| [Signed desktop](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/runs/53202172579) | Fedora, Debian trixie and Ubuntu 26.04 containers detected their host and emitted the expected package plans. The Arch checks passed again. The client verified the [desktop attestation](https://github.com/NeoQuantumForge/TIDE-Hyprland/attestations/89899265) and inspected the archive. |
+| [Arch live image](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/runs/53202172546) | Built the x86_64 ISO and detected BIOS and UEFI boot entries. QEMU booted via BIOS with no network or target disk. Serial output reached TIDE_BOOT and TIDE_READY after first-login setup. Both the checksum and [ISO attestation](https://github.com/NeoQuantumForge/TIDE-Hyprland/attestations/89900707) passed. |
+
+The ISO from this run has SHA-256 `dededd8b40820be435e8f0936a7cd12447dd4bd85536408a449a7704d0d9e48f`. This identifies the extracted ISO, not the GitHub artifact ZIP. Future rebuilds can differ. Use **Actions → Horizon live ISO → Run workflow** on main to rebuild after artifact expiry.
+
+Two additional local upgrade exercises restored the original launcher, wallpaper and settings for Waybar and Harbor in temporary homes. These runs used a real source archive and installer with simulated GitHub calls and prerequisite checks. The hosted signature check ran separately. Neither the QEMU marker nor these tests confirm a rendered Hyprland desktop, UEFI boot or a physical laptop installation.
+
 ### Still requires a real session
 
 - [ ] Verify sleep, idle lock, unlock, monitor docking, mixed DPI, VRR, mirror and rollback after closing the editor.
@@ -24,8 +36,6 @@ Use the [desktop run](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/w
 - [ ] Listen on real outputs. Test microphone and monitor capture, Bluetooth handoff, MPRIS, media keys, saved widgets and suspend.
 - [ ] Check live Wi-Fi, pairing, power policies, hot corners, night light, notification timers and companion app settings.
 - [ ] Test the installer on a fresh Arch machine, rollback after restart, real launcher wrappers, screen OCR and a configured Ollama service. No assistant requests were sent during tests.
-
-## Suite inventory
 
 ## Automated checks
 
@@ -35,7 +45,7 @@ Use the [desktop run](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/w
 | `python3 test_tide.py` | 56 passed, including 16 profile generations, configuration parsing, upgrades, rollback, wallpapers, Canvas and controls |
 | `python3 test_v3.py` | 21 passed, including ten looks, profile validation, widget rendering, persistence, separate covers, monitor fallback, overview filtering, audio decoding, seek and spectrum |
 | `python3 test_afterhours.py` | 23 passed, including v3 profile imports, all five lock configurations, mode reversal, paired-window Lua parsing, Task View, opt-in storage, retention and player animation |
-| `TIDE_TEST_SHELL=1 python3 test_harbor.py` | 35 passed, including Horizon, connector selection, simulated docking, per-monitor filtering, independent layout migration, keyboard ordering, narrow widths, tray events, an isolated install, component rendering, tab clicks, media state, privacy and panel fallback |
+| `TIDE_TEST_SHELL=1 python3 test_harbor.py` | 47 passed, including distribution checks, Horizon, connector selection, simulated docking, per-monitor filtering, independent layout migration, keyboard ordering, narrow widths, tray events, an isolated install, component rendering, tab clicks, media state, privacy and panel fallback |
 | `rustc --edition 2021 --test services/pulse.rs` | 4 passed. Also sampled live Linux CPU, memory and network counters |
 | Qt Shader Baker | Built aurora.frag.qsb. GPU rendering remains unverified |
 | CAVA 1.0.0 with PCM test input | Received 64-band numeric frames with varying levels using FIFO input. The harness required manual termination. System audio capture was unavailable. |
