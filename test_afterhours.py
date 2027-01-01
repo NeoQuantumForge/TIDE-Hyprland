@@ -323,7 +323,7 @@ class Music(unittest.TestCase):
 
     def test_faces(self):
         m = self.h.music
-        self.assertEqual(m.face.count(), 7)
+        self.assertEqual(m.face.count(), 17)
         for face in players.FACES:
             m.face.setCurrentText(face)
             self.assertEqual(m.cover.c["kind"], face)

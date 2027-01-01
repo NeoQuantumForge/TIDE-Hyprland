@@ -25,7 +25,7 @@ TOOLS = {
     "devices": ("SUPER+ALT+Q", "Device center", "devices"),
     "history": ("SUPER+ALT+N", "Notification history", "history"),
 }
-import bridge
+import bridge, horizon
 
 OPTIONS = {
     **bridge.OPTIONS,
@@ -130,6 +130,7 @@ def defaults():
             MODULES[2:7],
             MODULES[7:13] + ["harbor"] + MODULES[13:],
         ],
+        horizon=horizon.defaults(),
         harbor_output="",
         lock_wall="Follow desktop",
         lock_style="Classic",
@@ -175,6 +176,7 @@ def validate(s):
     import afterhours
 
     afterhours.validate(p)
+    horizon.validate(p["horizon"])
     if set(p) != set(defaults()) or p["mode"] not in MODES:
         raise ValueError("Unknown desktop settings")
     for key, modules in (("strips", MODULES), ("harbor_strips", HARBOR_MODULES)):
@@ -305,6 +307,11 @@ def effective(s, source=None):
         p["enabled"]["no_motion"] = True
     if p["enabled"]["accent"] and source:
         out["themes"][out["theme"]]["accent"] = accent(source)
+    import prism
+
+    out["themes"][out["theme"]] = prism.palette(
+        out["themes"][out["theme"]], p["horizon"]["scheme"]
+    )
     return out
 
 

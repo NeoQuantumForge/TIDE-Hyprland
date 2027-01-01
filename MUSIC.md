@@ -2,6 +2,17 @@
 
 Open **Super + I → Control center**. Use **Listening Room** or **Desktop widgets** directly. For one-key access, enable the two tools in **Extensions**. The suggested bindings are **Super + Alt + M** and **Super + Alt + U**.
 
+## Resonance in Horizon
+
+![Pocket tape, Hi-fi, Boombox, MiniDisc, CRT, Glass, Record bin, Radio, OLED and Studio deck](tide-faces5.webp)
+
+The face selector now has 17 choices. The ten above are offscreen widget renders with an empty queue. Choose one, then open **Resonance → Toggle listening mode** to place the selected face, a lyric widget and spectrum for this session. Repeat to dismiss them. Widgets marked for login restoration stay. Existing widgets keep their own placement. Enable **Super + Ctrl + M** under Horizon → Shortcuts for direct access.
+
+- For synced lyrics, place a UTF-8 file named `Track.lrc` alongside `Track.flac` or another local track. Timestamped lines, multiple timestamps and millisecond offsets are supported. No lyric search service is contacted.
+- Search across playlists and folders. Double-click a result to play it locally. Liked, Most played and Unplayed filters use local data. Play counting starts off. When enabled, it counts selections for local playback, subject to privacy mode. Clear it separately.
+- **Export mix** renders the active queue of 2–32 local files into a new stereo 48 kHz FLAC. Zero seconds joins the tracks directly. For a crossfade, choose 1–12 seconds shorter than each input. This is an offline export. A cancelled job may leave a partial file.
+- **Play via mpv** opens another player with gapless playback and track ReplayGain. Pause the built-in player first. Install mpv or EasyEffects separately if you want those controls.
+
 ## Player themes
 
 ![New themes rendered in Qt during test playback](tide-players.webp)

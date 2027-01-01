@@ -325,6 +325,8 @@ class Host(QWidget):
         self.signals = Signals(self)
         self.deck = Deck(core)
         self.spectrum = Spectrum(self)
+        self.deck.spectrum = self.spectrum
+        self.staged = []
         self.disk = None
         self.setStyleSheet(
             stylesheet("#83efd0")
@@ -344,6 +346,7 @@ class Host(QWidget):
                 label("≋  TIDE", "brand"),
                 label("LISTENING ROOM", "section"),
                 None,
+                button("Resonance", lambda: self.page(2)),
                 button("Music", lambda: self.page(0)),
                 button("Desktop widgets", lambda: self.page(1)),
                 button("Hide", self.close),
@@ -352,7 +355,11 @@ class Host(QWidget):
         )
         self.editor = Editor(self)
         self.music = Listening(self.deck, self)
-        for page in [self.music, self.editor]:
+        import resonance
+
+        self.resonance = resonance.Studio(self)
+        self.music.face.currentTextChanged.connect(lambda *_: self.refresh_activity())
+        for page in [self.music, self.editor, self.resonance]:
             area = QScrollArea()
             area.setWidgetResizable(True)
             area.setWidget(page)
@@ -537,7 +544,11 @@ class Host(QWidget):
 
     def refresh_activity(self):
         kinds = {t.c["kind"] for t in self.tiles}
-        self.spectrum.enable("Spectrum" in kinds)
+        if hasattr(self, "music"):
+            kinds.add(self.music.face.currentText())
+        self.spectrum.enable(
+            bool(kinds & {"Spectrum", "Boombox", "Studio deck", "OLED", "CRT", "Hi-fi"})
+        )
         self.frame_rate()
 
     def frame_rate(self):
@@ -631,6 +642,13 @@ class Host(QWidget):
         if self.clean:
             return
         self.clean = True
+        if self.staged:
+            import resonance
+
+            resonance.toggle(self)
+        if self.resonance.proc.state() != self.resonance.proc.ProcessState.NotRunning:
+            self.resonance.proc.kill()
+            self.resonance.proc.waitForFinished(2000)
         self.sync()
         for timer in [self.poll, self.frames, self.saving, self.network]:
             timer.stop()
@@ -662,12 +680,23 @@ def run(core, action):
     try:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        if action in ("music", "widgets"):
+        if action in ("music", "widgets", "listen5"):
             core.atomic(cmd, action)
         return
     host = Host(core)
 
     def show(a):
+        if a == "listen5":
+            import resonance
+
+            resonance.toggle(host)
+            if (
+                not host.staged
+                and not host.tiles
+                and not host.deck.playing
+                and not host.isVisible()
+            ):
+                host.page(0)
         if a in ("music", "widgets"):
             host.page(int(a == "widgets"))
 

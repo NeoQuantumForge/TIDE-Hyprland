@@ -381,7 +381,9 @@ if r and id and id:match("^[%w_%-]+$") then
  if handle then handle:close() dofile(file) end
 end
 """
-    return out
+    import horizon
+
+    return out + horizon.lua(s)
 
 
 def exec_bind(k, cmd):
@@ -597,6 +599,8 @@ border-size=2
 padding=16
 default-timeout=5500
 [mode=quiet]
+invisible=1
+[mode=tide-focus]
 invisible=1
 [urgency=critical]
 invisible=0

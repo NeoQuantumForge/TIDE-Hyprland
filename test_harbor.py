@@ -358,5 +358,285 @@ class Harbor(unittest.TestCase):
         self.assertTrue(0 <= sample["cpu"] <= 100)
 
 
+class Horizon(unittest.TestCase):
+    def setUp(self):
+        import horizon
+
+        self.h = horizon
+        self.s = d.defaults()
+        self.p = self.s["plus"]["horizon"]
+        self.monitor = dict(
+            name="eDP-1",
+            width=1920,
+            height=1080,
+            refreshRate=60,
+            x=0,
+            y=0,
+            scale=1,
+            transform=0,
+            reserved=[0, 0, 0, 0],
+            id=0,
+        )
+        self.m = horizon.display(self.monitor)
+
+    def test_setup(self):
+        import setup_tide
+
+        ui = setup_tide.Setup()
+        ui.options["--extras"].setChecked(True)
+        ui.options["--shell"].setChecked(True)
+        self.assertIn("--packages", ui.cmd)
+        self.assertIn("wf-recorder", ui.plan.toPlainText())
+        self.assertIn("quickshell", ui.plan.toPlainText())
+        self.assertNotIn("--activate", ui.cmd)
+        ui.close()
+
+    def test_legacy(self):
+        import harbor, center
+
+        del self.s["plus"]["horizon"]
+        harbor.migrate(self.s)
+        self.assertEqual(self.s, d.defaults())
+        pack = center.exchange(self.s)
+        self.assertEqual(pack["version"], 5)
+        self.assertEqual(center.unpack(self.s, pack), self.s)
+        pack.pop("harbor_strips")
+        pack["version"] = 3
+        self.assertEqual(center.unpack(self.s, pack), self.s)
+        self.assertEqual(self.h.lua(self.s), "")
+        self.assertEqual(t.services(self.s)["panel"][0], "waybar")
+
+    def test_pages(self):
+        import horizon_ui
+
+        t.apply(self.s)
+        with patch("stations.monitors", return_value=[self.monitor]):
+            ui = horizon_ui.Hub(t)
+            ui.show()
+            for name in ui.builders:
+                ui.go(name)
+                APP.processEvents()
+                self.assertIn(name, ui.loaded, ui.status.text())
+                self.assertFalse(ui.grab().isNull())
+            self.assertEqual(ui.s, self.s)
+            ui.go("Harbor")
+            ui.outputs.setCurrentText("eDP-1")
+            ui.h["hotkeys"]["Horizon"] = "SUPER+B"
+            with self.assertRaises(ValueError):
+                ui.save()
+            ui.close()
+
+    def test_lua_profiles(self):
+        self.p.update(
+            monitors=[
+                self.m,
+                dict(self.m, name="DP-1", x=1920, rotation=1, workspace=4, vrr=2),
+            ],
+            gestures=True,
+            hotkeys={n: item[0] for n, item in self.h.KEYS.items()},
+        )
+        t.apply(self.s)
+        self.assertEqual(t.state(), self.s)
+        for attack in [
+            dict(name='\\")'),
+            dict(scale=False),
+            dict(mirror=self.m["name"]),
+            dict(mode="preferred\nhl.exec()"),
+        ]:
+            with self.assertRaises(ValueError):
+                self.h.monitor_rule(dict(self.m, **attack))
+
+    def test_rollback(self):
+        import stations
+
+        for confirm, expired in [(False, False), (True, True), (True, False)]:
+            with (
+                patch.object(t, "control", return_value="ok") as control,
+                patch.object(t, "apply") as save,
+                patch.object(stations.sp, "Popen") as watcher,
+            ):
+                watcher.return_value.poll.return_value = 0 if expired else None
+                accepted = confirm and not expired
+                self.assertEqual(
+                    stations.trial(t, self.s, [self.m], lambda: confirm), accepted
+                )
+                self.assertEqual(save.called, accepted)
+                if not accepted:
+                    control.assert_called_with("reload")
+                watcher.return_value.terminate.assert_called_once()
+                self.assertFalse(self.p["monitors"])
+
+    def test_display_failure(self):
+        import stations
+
+        with (
+            patch.object(t, "control", return_value="ok") as control,
+            patch.object(t, "apply", side_effect=RuntimeError()),
+            patch.object(stations.sp, "Popen") as watcher,
+        ):
+            watcher.return_value.poll.return_value = None
+            with self.assertRaises(RuntimeError):
+                stations.trial(t, self.s, [self.m], lambda: True)
+            control.assert_called_with("reload")
+
+    def test_palette(self):
+        self.assertEqual(self.h.calc("2*(3+1)"), "8")
+        self.assertEqual(self.h.conversion("1 GiB to MiB"), "1024 MIB")
+        for expr in ("__import__('os')", "2**1000", "1e999", "'ab'"):
+            with self.assertRaises(ValueError):
+                self.h.calc(expr)
+
+    def test_panels(self):
+        b = self.h.panel()
+        b.update(
+            edge="Left",
+            hide="Fullscreen",
+            dock=True,
+            order=self.s["plus"]["harbor_strips"],
+        )
+        self.p["panels"]["*"] = b
+        d.validate(self.s)
+        self.assertIn("harbor", bridge.panel_styles(self.s, [])["*"]["order"][2])
+        b["actions"][0] = "bad command"
+        with self.assertRaises(ValueError):
+            d.validate(self.s)
+
+    def test_prism(self):
+        import prism
+
+        theme = d.THEMES[self.s["theme"]]
+        for name in self.h.PALETTES:
+            p = prism.palette(theme, name)
+            self.assertEqual(set(prism.files(p)), set(self.h.TARGETS))
+            self.assertRegex(p["accent"], "^[a-f0-9]{6}$")
+        self.p["binds"] = ["Kitty"]
+        path = prism.sync(t, self.s) / "kitty/tide.conf"
+        self.assertIn(theme["accent"], path.read_text())
+        self.p["binds"] = []
+        prism.sync(t, self.s)
+        self.assertFalse(path.exists())
+
+    def test_space(self):
+        t.apply(self.s)
+        client = dict(
+            at=[0, 0],
+            size=[300, 200],
+            workspace=dict(id=1),
+            address="0xa",
+            monitor=0,
+            floating=True,
+            title="sensitive",
+            **{"class": "kitty"},
+        )
+        with (
+            patch.object(t, "control", return_value=json.dumps([self.monitor])),
+            patch("desk.clients", side_effect=lambda *a: [client]),
+            patch("desk.position") as put,
+            patch("desk.move"),
+        ):
+            self.assertEqual(self.h.save_space(t, "Laptop"), 1)
+            self.assertNotIn("sensitive", (t.ROOT / "spaces/Laptop.json").read_text())
+            with patch.object(t, "apply"):
+                self.assertEqual(self.h.restore_space(t, "Laptop"), 1)
+                put.assert_called_once_with(t, "0xa", (0, 0, 300, 200))
+
+    def test_checkpoint(self):
+        t.apply(self.s)
+        file = t.ROOT / "widgets.json"
+        t.atomic(file, "[]")
+        name = self.h.backup(t)
+        t.atomic(file, "[1]")
+        undo = self.h.restore(t, name)
+        self.assertEqual(file.read_text(), "[]")
+        self.assertEqual(
+            (t.ROOT / "checkpoints" / undo / "widgets.json").read_text(), "[1]"
+        )
+        with self.assertRaises(ValueError):
+            self.h.restore(t, "../../test")
+
+    def test_staging(self):
+        import resonance
+
+        self.assertEqual(
+            resonance.timed("[offset:100]\n[00:02.4][01:01.005]test"),
+            [(2300, "test"), (60905, "test")],
+        )
+        from unittest.mock import Mock
+
+        kept = SimpleNamespace(c={"keep": True})
+        session = SimpleNamespace(c={"keep": False})
+        host = SimpleNamespace(
+            tiles=[session, kept], staged=[session, kept], remove=Mock()
+        )
+        resonance.toggle(host)
+        host.remove.assert_called_once_with(session)
+
+    def test_crossfade(self):
+        import resonance, wave
+
+        sound = home / "blank.wav"
+        with wave.open(str(sound), "wb") as wav:
+            wav.setparams((1, 2, 8000, 0, "NONE", ""))
+            wav.writeframes(bytes(32000))
+        for gap in (0, 1):
+            dest = home / f"blank{gap}.flac"
+            subprocess.run(
+                ["ffmpeg", *resonance.mix_args([sound, sound], gap, dest)],
+                check=True,
+                timeout=15,
+            )
+            out = subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "csv=p=0",
+                    str(dest),
+                ]
+            )
+            self.assertAlmostEqual(float(out), 4 - gap, places=1)
+
+    def test_grid(self):
+        for layout, n in [
+            ("Stack", 3),
+            ("Thirds", 3),
+            ("Quarters", 4),
+            ("Ultrawide", 4),
+            ("75/25", 2),
+        ]:
+            zones = self.h.rectangles((-1280, 0, 1280, 720), layout)
+            self.assertEqual(len(zones), n)
+            self.assertTrue(
+                all(x >= -1280 and x + w <= 0 and y + h <= 720 for x, y, w, h in zones)
+            )
+
+    def test_privacy(self):
+        self.p["live"] = True
+        self.s["plus"]["enabled"]["private"] = True
+        with (
+            patch.object(t, "state", return_value=self.s),
+            patch("horizon.sp.run") as proc,
+        ):
+            with self.assertRaises(ValueError):
+                self.h.special(t, "live5")
+            proc.assert_not_called()
+
+    def test_automation(self):
+        from unittest.mock import Mock
+
+        core, spawn, stop = Mock(), Mock(), Mock()
+        auto = self.h.Automation()
+        auto.tick(core, self.s, spawn, stop)
+        core.control.assert_not_called()
+        self.p["corner"] = "Top left"
+        core.control.side_effect = ['{"x":0,"y":1}', json.dumps([self.monitor])] * 3
+        for _ in range(3):
+            auto.tick(core, self.s, spawn, stop)
+        core.open_app.assert_called_once_with([core.BIN, "tasks"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

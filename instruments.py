@@ -21,6 +21,7 @@ from soundstage import image, stamp
 import harbor, players
 
 KINDS = [
+    "Lyrics",
     "Now playing",
     "Cover",
     *players.FACES,
@@ -34,7 +35,9 @@ KINDS = [
     "Countdown",
     *harbor.WIDGETS,
 ]
-MUSIC = {"Now playing", "Vinyl", "Cover", "Record player", "Media"} | set(players.FACES)
+MUSIC = {"Lyrics", "Now playing", "Vinyl", "Cover", "Record player", "Media"} | set(
+    players.FACES
+)
 
 
 def defaults(kind):
@@ -42,6 +45,7 @@ def defaults(kind):
         **{name: (400, 272) for name in players.FACES[1:]},
         "Now playing": (410, 155),
         "Media": (410, 155),
+        "Lyrics": (620, 108),
         "Spectrum": (850, 120),
         "Record player": (320, 420),
         "Weather": (320, 170),
@@ -545,6 +549,10 @@ class Tile(QWidget):
         now = datetime.now()
         if k in ("Cover", "Picture"):
             drawpic(self.pic if k == "Picture" else deck.artwork(), 0, 0, w, h)
+        elif k == "Lyrics":
+            import resonance
+
+            centered(resonance.lyric(deck), 0, h, min(28, h * 0.32, w * 0.034), accent)
         elif k == "Vinyl":
             vinyl((w - min(w, h)) / 2, (h - min(w, h)) / 2, min(w, h))
         elif k in players.FACES:

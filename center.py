@@ -121,12 +121,19 @@ def exchange(s):
     if pack["palette"]["wall"] not in d.WALLS:
         raise ValueError("Choose bundled artwork to export a portable profile.")
     return dict(
-        version=3, scene=pack, strips=s["plus"]["strips"], keys=s["plus"]["keys"]
+        version=5,
+        harbor_strips=s["plus"]["harbor_strips"],
+        scene=pack,
+        strips=s["plus"]["strips"],
+        keys=s["plus"]["keys"],
     )
 
 
 def unpack(s, data):
-    if set(data) != {"version", "scene", "strips", "keys"} or data["version"] != 3:
+    fields = {"version", "scene", "strips", "keys"}
+    if data.get("version") == 5:
+        fields.add("harbor_strips")
+    if set(data) != fields or data["version"] not in (3, 5):
         raise ValueError("Invalid profile")
     keys = data["keys"]
     if not isinstance(keys, dict):
@@ -136,6 +143,7 @@ def unpack(s, data):
     out = h.compose(s, data["scene"], True)
     out["plus"].update(
         strips=data["strips"],
+        harbor_strips=data.get("harbor_strips", s["plus"]["harbor_strips"]),
         keys=keys,
         labels=s["plus"]["labels"],
         outputs=s["plus"]["outputs"],

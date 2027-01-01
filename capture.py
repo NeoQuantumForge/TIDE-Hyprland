@@ -115,7 +115,23 @@ def edit(data, s):
             pix = self.pic.copy()
             painter = QPainter(pix)
             rect = QRect(self.start, self.point(e)).normalized()
-            if self.black:
+            if self.black == "arrow":
+                import math
+
+                painter.setPen(QPen(QColor("#ff6647"), 5))
+                tip = self.point(e)
+                painter.drawLine(self.start, tip)
+                angle = math.atan2(self.start.y() - tip.y(), self.start.x() - tip.x())
+                for a in (angle - 0.5, angle + 0.5):
+                    painter.drawLine(
+                        tip.x(),
+                        tip.y(),
+                        round(tip.x() + 25 * math.cos(a)),
+                        round(tip.y() + 25 * math.sin(a)),
+                    )
+            elif self.black == "tint":
+                painter.fillRect(rect, QColor("#70ffe879"))
+            elif self.black:
                 painter.fillRect(rect, Qt.black)
             else:
                 painter.setPen(QPen(QColor("#ff6647"), 5))
@@ -159,6 +175,8 @@ def edit(data, s):
     v.addLayout(
         row(
             button("Highlight", lambda: setattr(image, "black", False)),
+            button("Arrow", lambda: setattr(image, "black", "arrow")),
+            button("Tint", lambda: setattr(image, "black", "tint")),
             button("Redact", lambda: setattr(image, "black", True)),
             button("Undo", image.undo),
             button("Copy", lambda: image.finish(copy)),
@@ -169,7 +187,7 @@ def edit(data, s):
     app.exec()
 
 
-def record(box):
+def record(box, audio=None):
     from PySide6.QtWidgets import QApplication, QPushButton
     from PySide6.QtCore import QTimer
 
@@ -179,7 +197,16 @@ def record(box):
     btn = QPushButton("   ●   Recording region   ·   Stop and save   ")
     btn.setStyleSheet("background:#381824;color:#ffd5de;padding:14px;font-size:16px")
     btn.setWindowTitle("TIDE · Recording")
-    proc = sp.Popen(["wf-recorder", "-g", box, "-f", str(dest)])
+    proc = sp.Popen(
+        [
+            "wf-recorder",
+            *(["--audio=" + audio] if audio else []),
+            "-g",
+            box,
+            "-f",
+            str(dest),
+        ]
+    )
     btn.clicked.connect(btn.close)
     timer = QTimer(btn)
     timer.timeout.connect(lambda: btn.close() if proc.poll() is not None else None)
@@ -226,6 +253,13 @@ def run(core, s, action):
         actions.append("Region · copy text")
     if enabled["record"]:
         actions.append("Region · record video")
+        actions.extend(
+            [
+                "Region · video with microphone",
+                "Region · video with desktop sound",
+                "Region · save after 5 seconds",
+            ]
+        )
     choice = core.menu("Capture", actions)
     if choice not in actions:
         return
@@ -238,6 +272,21 @@ def run(core, s, action):
     box = region()
     if not box:
         return
+    if "video with" in choice:
+        mic = choice.endswith("microphone")
+        source = sp.check_output(
+            ["pactl", "get-default-source" if mic else "get-default-sink"],
+            text=True,
+            timeout=5,
+        ).strip()
+        if not source:
+            raise ValueError("No audio device")
+        return record(box, source if mic else source + ".monitor")
+    if choice.endswith("after 5 seconds"):
+        import time
+
+        time.sleep(5)
+        return save(grab(box))
     if choice.endswith("record video"):
         return record(box)
     data = grab(box)

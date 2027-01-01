@@ -24,6 +24,13 @@ BIN = Path.home() / ".local/bin/tide"
 LOADER = '-- Managed by TIDE Desktop\ndofile(os.getenv("HOME") .. "/.config/tide/current/desktop.lua")\n'
 ASSETS = (
     "tide.py",
+    "horizon.py",
+    "horizon_ui.py",
+    "prism.py",
+    "resonance.py",
+    "LiveWindows.qml",
+    "stations.py",
+    "horizon_tools.py",
     *bridge.ASSETS,
     "afterhours.py",
     "players.py",
@@ -542,6 +549,9 @@ def supervisor():
     previous_settings = None
     import activity
 
+    import horizon
+
+    automations = horizon.Automation()
     recents = activity.Tracker(sys.modules[__name__])
     scheduler = harbor.Scheduler()
     try:
@@ -562,8 +572,17 @@ def supervisor():
                 first = current is None
                 current = LIVE.resolve()
                 s = state()
+                automations.wall = None
                 just_wall = wall_only(previous_settings, s)
                 previous_settings = s
+                import prism
+
+                try:
+                    prism.sync(
+                        sys.modules[__name__], harbor.effective(s, LIVE / "wall.png")
+                    )
+                except OSError as err:
+                    print("Prism:", err, file=log)
                 desired = services(s)
                 if "panel" not in desired:
                     stop("panel")
@@ -615,6 +634,7 @@ def supervisor():
                             ]
                         )
             try:
+                automations.tick(sys.modules[__name__], previous_settings, spawn, stop)
                 scheduler.tick(sys.modules[__name__], previous_settings)
             except Exception as exc:
                 print("Scene scheduler:", exc, file=log)
@@ -634,6 +654,72 @@ def main(argv):
         os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
     if action == "install":
         install("--activate" in args, "--shell" in args)
+    elif action in (
+        "horizon",
+        "palette5",
+        "live5",
+        "moveleft",
+        "moveright",
+        "screenleft",
+        "screenright",
+        "scratch5",
+        "recall5",
+        "zones",
+        "alerts5",
+    ):
+        import horizon
+
+        horizon.special(
+            sys.modules[__name__],
+            args[0]
+            if action == "horizon" and args and args[0] in ("Notes", "Utilities")
+            else action,
+        )
+    elif action == "listen5":
+        import listening
+
+        listening.run(sys.modules[__name__], action)
+    elif action == "preview-guard":
+        while True:
+            prefs = state()["plus"]
+            if prefs["enabled"]["private"] or not prefs["horizon"]["live"]:
+                break
+            import desk
+
+            clients = desk.clients(sys.modules[__name__])
+            print(
+                json.dumps(
+                    [
+                        dict(
+                            id=c["address"],
+                            app=c.get("class", ""),
+                            title=c.get("title", ""),
+                        )
+                        for c in clients
+                    ]
+                ),
+                flush=True,
+            )
+            time.sleep(0.5)
+    elif action == "move-preview":
+        import desk
+
+        prefs = state()["plus"]
+        if not prefs["horizon"]["live"] or prefs["enabled"]["private"]:
+            raise ValueError("Previews disabled")
+        desk.move(sys.modules[__name__], args[0], int(args[1]))
+    elif action == "louder" or action == "softer":
+        sp.run(
+            [
+                "wpctl",
+                "set-volume",
+                "-l",
+                "1",
+                "@DEFAULT_AUDIO_SINK@",
+                "5%+" if action == "louder" else "5%-",
+            ],
+            check=True,
+        )
     elif action == "feed":
         bridge.feed(sys.modules[__name__])
     elif action == "harbor":

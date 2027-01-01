@@ -2,6 +2,8 @@
 
 import json
 import os
+import socket
+import select
 import re
 import shutil
 import subprocess as sp
@@ -221,6 +223,7 @@ def snapshot(core, s, root):
                     id=addr,
                     ws=n,
                     monitor=w.get("monitor"),
+                    fullscreen=bool(w.get("fullscreen", 0)),
                     app=w.get("class", "")[:40],
                     title="" if private else w.get("title", "")[:80],
                 )
@@ -256,6 +259,8 @@ def snapshot(core, s, root):
         if len(fields) >= 4 and re.fullmatch(r"\d{1,3}%", fields[3]):
             brightness = fields[3]
     return dict(
+        live=bool(p["horizon"]["live"] and not private),
+        panels=panel_styles(s, order),
         outputs=outputs,
         preferred=p["harbor_output"],
         order=order,
@@ -285,11 +290,64 @@ def snapshot(core, s, root):
     )
 
 
+def panel_styles(s, order):
+    h = s["plus"]["horizon"]
+    prefs = {}
+    for name, settings in h["panels"].items():
+        b = settings.copy()
+        if b["order"]:
+            from copy import deepcopy
+
+            custom = deepcopy(s)
+            custom["plus"]["enabled"]["bar_order"] = True
+            custom["plus"]["harbor_strips"] = b["order"]
+            b["order"] = panel_order(custom)
+        else:
+            b["order"] = order
+        prefs[name] = b
+    return prefs
+
+
+class Events:
+    """Coalesce compositor events. Preserve the timed refresh for media and clocks."""
+
+    def __init__(self):
+        self.sock = None
+
+    def wait(self):
+        if self.sock is None:
+            try:
+                conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                conn.settimeout(0.2)
+                conn.connect(
+                    str(
+                        Path(os.environ["XDG_RUNTIME_DIR"])
+                        / "hypr"
+                        / os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+                        / ".socket2.sock"
+                    )
+                )
+                self.sock = conn
+            except (KeyError, OSError):
+                time.sleep(1)
+                return
+        try:
+            if select.select([self.sock], [], [], 1)[0]:
+                time.sleep(0.09)
+                if not self.sock.recv(65536):
+                    raise OSError("Disconnected")
+        except OSError:
+            self.sock.close()
+            self.sock = None
+            time.sleep(0.5)
+
+
 def feed(core):
     root = core.runtime()
     if not root:
         return
-    previous = None
+    events = Events()
+    previous = s = None
     while True:
         try:
             generation = core.LIVE.resolve()
@@ -303,7 +361,10 @@ def feed(core):
             return
         except (ValueError, OSError, KeyError):
             print("{}", flush=True)
-        time.sleep(1)
+        if s and s["plus"]["horizon"]["events"]:
+            events.wait()
+        else:
+            time.sleep(1)
 
 
 def action(core, args):

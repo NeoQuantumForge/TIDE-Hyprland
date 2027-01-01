@@ -10,6 +10,7 @@ packages=(
   pipewire pipewire-audio pipewire-pulse wireplumber pavucontrol playerctl
   brightnessctl cava fastfetch xdg-utils procps-ng dbus glib2
 )
+review=0
 fetch=0
 extras=0
 collections=0
@@ -22,17 +23,18 @@ for flag in "$@"; do
         --collections) collections=1 ;;
         --packages) fetch=1 ;;
         --activate) activate=(--activate) ;;
-        --list) printf '%s\n' "${packages[@]}"; exit 0 ;;
+        --list) review=1 ;;
         *) echo "Usage: bash install.sh [--shell] [--packages] [--extras] [--collections] [--activate] [--list]" >&2; exit 2 ;;
     esac
 done
+if ((extras)); then packages+=(wf-recorder tesseract tesseract-data-eng libpulse); fi
+if ((review)); then printf '%s\n' "${packages[@]}"; exit 0; fi
 if ((EUID==0)); then echo "Use a normal user. Only pacman requires sudo." >&2;exit 1;fi
 if [[ ! -f /etc/arch-release ]];then echo "TIDE targets Arch Linux." >&2;exit 1;fi
 if [[ "${XDG_CONFIG_HOME:-$HOME/.config}" != "$HOME/.config" ]];then
     echo "TIDE expects the default XDG config directory." >&2;exit 1
 fi
 if ((extras)); then
-    packages+=(wf-recorder tesseract tesseract-data-eng libpulse)
     if ((!fetch)); then echo "Use --packages with --extras to install optional tools." >&2; exit 2; fi
 fi
 if ((fetch)); then

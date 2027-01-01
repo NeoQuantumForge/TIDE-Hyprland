@@ -451,7 +451,14 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   4.1", "note"))
+        nav.addWidget(
+            button(
+                "Horizon   /   5.0",
+                lambda: self.core.open_app([self.core.BIN, "horizon"]),
+                "main",
+            )
+        )
+        nav.addWidget(label("  Desktop studio   5.0", "note"))
         self.go(page)
         self.preview()
 

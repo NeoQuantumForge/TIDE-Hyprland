@@ -1,5 +1,13 @@
 # TIDE releases
 
+## 5.0 · Horizon preview
+
+- Add a graphical Arch package review, a 16-page Horizon window and recovery checkpoints. Preserve Aurelian and existing 4.1 preferences.
+- Configure Harbor per connector, test display arrangements, generate Prism exports and save Spaces. Add an optional live Quickshell view with workspace drop targets.
+- Add ten player faces, synced local lyrics, session staging, play count controls, external ReplayGain playback and local mix export.
+- Add optional window placement, navigation, command, notification, device, media, recording, automation and assistant controls.
+- Read the [migration guide](README.md#upgrade-and-recovery), [feature boundaries](HORIZON.md#release-boundaries) and [live checks](VALIDATION.md).
+
 ## 4.1 · Harbor on multiple displays
 
 - Choose the main panel connector or enable a panel and drawer on every connected display. Optionally filter app buttons and workspace cards per screen.

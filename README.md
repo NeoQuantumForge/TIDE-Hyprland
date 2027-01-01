@@ -1,4 +1,6 @@
-# TIDE 4.1 · Harbor
+# TIDE 5.0 · Horizon
+
+**Arch Linux preview** · [Horizon guide](HORIZON.md) · [Test results](VALIDATION.md) · [Privacy](SECURITY.md)
 
 A personal Hyprland desktop for Arch Linux. Start with the coast, five workspaces and a quiet panel. Add a record player, keep a favorite cover on screen, or open a whole studio with one shortcut.
 
@@ -9,6 +11,25 @@ A personal Hyprland desktop for Arch Linux. Start with the coast, five workspace
 **Aurelian** is the default look. Workspaces 1–5 stay on the left. Extra workspaces appear while active or occupied. Apps, time and music live in the middle. Connections and power stay on the right. Upgrades preserve your existing preferences.
 
 > These images are offscreen captures of TIDE's Qt interface. Desktop previews include illustrative time, apps and device values. The overview uses example windows. The music captures use a local audio test signal and bundled artwork. Live Arch desktop and physical sound checks are still pending.
+
+## What's new in Horizon
+
+Open **Super + I → Horizon** or run `~/.local/bin/tide horizon`. Start with **Recovery → Create checkpoint**. The original panel and shortcuts stay in place until you change them.
+
+![Horizon home with the Coast wallpaper, Waybar and original palette](tide-home5.webp)
+
+| [Harbor by display](HARBOR.md) | [Display layouts](HORIZON.md#two-screens-two-panels) | [Prism colors](HORIZON.md#prism) |
+|---|---|---|
+| ![Harbor panel settings](tide-harbor5.webp) | ![Two example outputs on the draggable canvas](tide-displays5.webp) | ![Prism palette and export targets](tide-prism5.webp) |
+
+- **Make the laptop and desk different.** Save monitor positions and scales. Set a panel edge, dock, tray filters and status-button actions for each screen.
+- **Return to a project.** Save a Space, recall its applications by class and arrange them with Snap grid. Live previews require explicit permission. The existing Task View remains available.
+- **Set up a listening session.** Open **Listening Room → Resonance** for temporary player, lyric and spectrum widgets, a searchable local library and crossfaded FLAC export.
+- **Keep the extras optional.** Use a command palette, workspace wallpapers, hot corners, per-stream audio controls, scheduled quiet time, game launch options or a user-managed Ollama assistant.
+
+![Ten new Qt player faces with no track loaded](tide-faces5.webp)
+
+The five Horizon images are offscreen Qt captures. The display example uses simulated outputs. The player gallery arranges the real widgets together. See [release boundaries](HORIZON.md#release-boundaries) for remaining work and [validation](VALIDATION.md) for the live-session checklist.
 
 ## Harbor
 
@@ -63,6 +84,8 @@ cd TIDE-Hyprland
 bash install.sh --list
 ```
 
+Prefer a visual package review? With PySide6 installed, open `python3 setup_tide.py` from a graphical desktop. Review each option and copy the command for a TTY. Launching from the planner requires a supported terminal and a session outside Hyprland. Run `bash install.sh --shell --extras --list` to review the optional packages directly.
+
 The package option runs a full system upgrade. It selects PipeWire, WirePlumber, NetworkManager and BlueZ. If you have existing Hyprland settings or use another stack, [read the activation and service instructions](GUIDE.md#install-on-arch) before proceeding.
 
 ```bash
@@ -104,7 +127,7 @@ Select a face during playback. **Motion** controls rotation and **Pin player** p
 |---|---|
 | ![Local player with cassette, playlists, output, rate, repeat, shuffle and sleep](tide-deck.webp) | ![Size, display, colors, corners, border and persistence](tide-designer.webp) |
 
-**49 desktop widget choices** include the compact player, vinyl, cover art, a record player, spectrum, images, clocks, countdowns, weather and system metrics. The separate 32-widget Canvas remains available. Weather and GitHub requests require explicit configuration. No music is bundled.
+**60 desktop widget choices** include the compact player, vinyl, cover art, a record player, spectrum, images, clocks, countdowns, weather and system metrics. The separate 32-widget Canvas remains available. Weather and GitHub requests require explicit configuration. No music is bundled.
 
 ![Aurelian with analog clock, now playing, a borderless picture and the spectrum](tide-listening.webp)
 

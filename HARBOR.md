@@ -2,6 +2,12 @@
 
 [Home](README.md) · [Desktop guide](GUIDE.md) · [Music](MUSIC.md) · [Validation](VALIDATION.md)
 
+## Horizon panel editor
+
+![Harbor controls in Horizon](tide-harbor5.webp)
+
+Use **Studio → Horizon → Harbor** for connector overrides, side rails, dock, opacity, automatic hiding, mouse actions and tray filters. The panel editor can copy a shared order to a specific output. See [Horizon](HORIZON.md#two-screens-two-panels) for inheritance, display trials and opt-in previews.
+
 ## Install and switch
 
 Back up your configuration. From a TTY outside Hyprland, follow the [install guide](GUIDE.md#install-on-arch) with `bash install.sh --packages --shell`. This adds Quickshell, Rust, GCC and Qt Shader Tools to the package transaction. Use `--shell --list` to inspect packages. If dependencies are already installed, use `bash install.sh --shell`. Compilation runs as your user in the installed version folder. Repeat the flag on upgrades.

@@ -1,4 +1,6 @@
-# TIDE 4.1 · Desktop guide
+# TIDE 5.0 · Desktop guide
+
+[Horizon settings, shortcuts and per-display layouts](HORIZON.md) · [Privacy](SECURITY.md)
 
 [Home](README.md) · [Music and desktop widgets](MUSIC.md) · [Install](#install-on-arch) · [Recovery](#verify-and-recover)
 
@@ -8,7 +10,7 @@ Already using TIDE? Log out of Hyprland, then run `git pull --ff-only` and `bash
 
 [Harbor](HARBOR.md) is an optional Quickshell panel. Use `bash install.sh --packages --shell` to build it, then enable it under Extensions. Existing installations keep their panel selection. For per-display panels, StatusNotifier icons and the separate Harbor layout editor, see [Harbor settings](HARBOR.md#displays).
 
-Press **Super + I → Extensions**. All original wallpaper folders, profiles, pins, dashboard controls, workspace numbers and shortcut groups remain available. TIDE 4.1 adds no default bindings. **Super + Alt + S** remains the saved screenshot shortcut. If an existing app group uses it, that group wins.
+Press **Super + I → Extensions**. All original wallpaper folders, profiles, pins, dashboard controls, workspace numbers and shortcut groups remain available. TIDE 5.0 adds no default bindings. **Super + Alt + S** remains the saved screenshot shortcut. If an existing app group uses it, that group wins.
 
 ![Extensions page in Studio, captured with offscreen Qt](tide-expanded.webp)
 
@@ -283,7 +285,7 @@ On first login, click desktops 1 and 5, open 7 with Super + 7, launch Kitty ther
 
 ## Verification scope
 
-For TIDE 4.1 also run `python3 test_v3.py`, `python3 test_afterhours.py` and `python3 test_harbor.py`. See [validation](VALIDATION.md) for scope. The following records the 2.0 baseline.
+For TIDE 5.0 also run `python3 test_v3.py`, `python3 test_afterhours.py` and `python3 test_harbor.py`. See [validation](VALIDATION.md) for scope. The following records the 2.0 baseline.
 
 Tested against Arch's Hyprland 0.57.2 Lua parser and Rofi 2.1.2 with PySide6 6.12.1 offscreen in an isolated Debian environment. All 16 presets passed both parsers.  The original 38 tests cover the full wallpaper collection, carousel navigation, undo, favorites, shortcut conflicts, resource buttons, sampling, tab switching, unavailable sensors, counter resets, pause/resume, panel visibility, default tiling, per-group switches, the isolated preview, simulated network and sound readings and upgrades from old settings. The suite covers the installation logic, backup and restore, invalid rules, shortcut capture and conflicts, session isolation, simulated reload failure, wallpaper import and borderless window resizing. Package names were checked against Arch repository indexes.
 

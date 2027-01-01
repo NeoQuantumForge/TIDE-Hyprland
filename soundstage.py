@@ -254,6 +254,14 @@ class Deck(QObject):
             return
         self.message = ""
         self.data["selection"][self.data["active"]] = path
+        if (
+            play
+            and self.local
+            and self.data.get("counts")
+            and not self.core.state()["plus"]["enabled"]["private"]
+        ):
+            plays = self.data.setdefault("plays", {})
+            plays[path] = plays.get(path, 0) + 1
         self.player.setSource(QUrl.fromLocalFile(path))
         self.save()
         if play and self.local:
