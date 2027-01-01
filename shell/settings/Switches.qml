@@ -9,7 +9,7 @@ Column {
     signal launch(var args)
     spacing: 6
     Repeater {
-        model: [["arrows", "Workspace arrows"], ["taskview", "Visual Task View"], ["glow", "Player light"], ["no_stats", "Resource meters"], ["no_player", "Media controls"], ["no_apps", "Workspace cards"], ["private", "Privacy mode"]]
+        model: [["arrows", "Workspace arrows"], ["taskview", "Visual Task View"], ["glow", "Player light"], ["no_stats", "Resource meters"], ["no_player", "Media controls"], ["no_apps", "Workspace cards"], ["private", "Privacy mode"], ["multi_bar", "Panel on every display"], ["local_apps", "Apps on this display only"], ["bar_tray", "System tray"], ["repeat_tray", "Tray on all panels"], ["bar_order", "Custom Harbor order"]]
         Rectangle {
             required property var modelData
             width: page.width
