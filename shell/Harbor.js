@@ -30,6 +30,10 @@ function panels(screens, main, multi) {
 }
 function forScreen(state, name) {
     const output = state.outputs?.[name]
+    const panel = state.panels?.[name] || state.panels?.["*"] || {}
+    const bottom = !panel.edge || panel.edge === "Follow panel" ? state.bottom : panel.edge === "Bottom"
+    const order = panel.order?.length ? panel.order : state.order
+    state = Object.assign({},state,{panel, bottom, order})
     if (!output) return state
     const active = output.active
     const local = !!state.opts?.local_apps
@@ -38,5 +42,6 @@ function forScreen(state, name) {
     const spaces = (state.spaces || []).filter(n =>
         !local || occupied.has(n) || (n <= 5 && flag(state,"Keep 1–5")))
     if (active >= 1 && active <= 10 && !spaces.includes(active)) spaces.push(active)
-    return Object.assign({},state,{active, windows, spaces: spaces.sort((a,b) => a-b)})
+    const fullscreen = windows.some(w=>w.ws===active && w.fullscreen)
+    return Object.assign({},state,{active, fullscreen, windows, spaces: spaces.sort((a,b) => a-b)})
 }
