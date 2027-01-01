@@ -1,5 +1,12 @@
 # TIDE releases
 
+## 5.0 · Horizon distribution
+
+- Add an opt-in Marketplace, theme previews and a Linux sandbox for data cards.
+- Add signed desktop builds, explicit verification, TTY installation and one-step rollback.
+- Add an Arch live-image profile with a QEMU first-login check and package plans for seven distributions. Read the [support matrix](DISTRIBUTION.md#distribution-profiles).
+- License TIDE code and documentation under MIT. Preserve the original personal defaults.
+
 ## 5.0 · Horizon preview
 
 - Add a graphical Arch package review, a 16-page Horizon window and recovery checkpoints. Preserve Aurelian and existing 4.1 preferences.

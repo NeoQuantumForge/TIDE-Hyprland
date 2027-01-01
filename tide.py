@@ -25,6 +25,13 @@ LOADER = '-- Managed by TIDE Desktop\ndofile(os.getenv("HOME") .. "/.config/tide
 ASSETS = (
     "tide.py",
     "horizon.py",
+    "LICENSE",
+    "SOURCES.md",
+    "marketplace.py",
+    "marketplace.json",
+    "extension_worker.py",
+    "updates.py",
+    "platforms.py",
     "horizon_ui.py",
     "prism.py",
     "resonance.py",
@@ -652,7 +659,11 @@ def main(argv):
     action, *args = argv or ["settings"]
     if os.getenv("WAYLAND_DISPLAY"):
         os.environ.setdefault("QT_QPA_PLATFORM", "wayland")
-    if action == "install":
+    if action == "update":
+        import updates
+
+        updates.run(sys.modules[__name__], args)
+    elif action == "install":
         install("--activate" in args, "--shell" in args)
     elif action in (
         "horizon",

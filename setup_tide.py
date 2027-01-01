@@ -1,4 +1,4 @@
-"""Optional graphical front end for the same Arch installer used at a TTY."""
+"""Optional graphical front end for the same installer used at a TTY."""
 
 from pathlib import Path
 import os, shlex, shutil, subprocess
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QMessageBox,
 )
+import platforms
 from studio import button, label, row, stylesheet
 
 SOURCE = Path(__file__).resolve().parent
@@ -35,17 +36,17 @@ class Setup(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(30, 25, 30, 25)
         v.addWidget(label("≋   TIDE    /    HORIZON", "section"))
-        v.addWidget(label("Plan your Arch installation", "title"))
+        v.addWidget(label("Plan your installation · " + platforms.detect(), "title"))
         self.options = {}
         for flag, title in [
-            ("--packages", "Install dependencies and upgrade Arch with pacman"),
+            ("--packages", "Install dependencies (full system upgrade on Arch)"),
             (
                 "--shell",
                 "Build Harbor and the Rust resource reader. Waybar stays selected.",
             ),
             (
                 "--extras",
-                "Add recording, OCR and PulseAudio tools. Includes system upgrade.",
+                "Add recording, OCR and PulseAudio tools. Includes package installation.",
             ),
             (
                 "--collections",
@@ -77,6 +78,10 @@ class Setup(QWidget):
         self.update_plan()
 
     def update_plan(self):
+        if platforms.detect() not in platforms.FAMILIES:
+            self.plan.setPlainText("This distribution has no installer profile.")
+            self.cmd = []
+            return
         self.cmd = command([k for k, x in self.options.items() if x.isChecked()])
         data = subprocess.check_output([*self.cmd, "--list"], text=True, timeout=5)
         self.plan.setPlainText(
@@ -85,17 +90,19 @@ class Setup(QWidget):
         self.message.setText(
             "Review only on this desktop. Log out and use a TTY for activation or upgrades."
             if os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
-            else "Back up your settings first. Only pacman requests administrator privileges."
+            else "Back up your settings first. Only package installation requests administrator privileges."
         )
 
     def run(self):
         if (
             os.geteuid() == 0
             or os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
-            or not Path("/etc/arch-release").exists()
+            or platforms.detect() not in platforms.FAMILIES
         ):
             return QMessageBox.warning(
-                self, "Setup", "Run as a normal Arch user outside Hyprland."
+                self,
+                "Setup",
+                "Run as a normal user on a supported system outside Hyprland.",
             )
         terminal = next(
             (t for t in ("kitty", "konsole", "gnome-terminal") if shutil.which(t)), None

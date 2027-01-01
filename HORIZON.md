@@ -1,4 +1,4 @@
-# Horizon · 5.0 preview
+# Horizon · 5.0
 
 [Install](README.md#install-on-arch) · [Harbor](HARBOR.md) · [Listening Room](MUSIC.md) · [Validation](VALIDATION.md) · [Security](SECURITY.md)
 
@@ -91,4 +91,4 @@ Checkpoints are private, local copies of applied settings, permanent groups and 
 
 ## Release boundaries
 
-This is an Arch preview. The [hardware checklist](VALIDATION.md) remains open. A hosted community marketplace, signed release and update channel, independent extension sandbox, bootable live ISO and tested installations on other distributions are outstanding. External app integration uses generated snippets and companion tools. There is no universal one-click theming, full session replay, streaming-service catalog or bundled cloud credential. No private configurations or user media belong in the repository.
+See the [distribution guide](DISTRIBUTION.md) for the GitHub-hosted Marketplace, restricted card worker, signed update policy, ISO and package plans. Physical installs and the [hardware checklist](VALIDATION.md) remain open. External app integration uses generated snippets and companion tools. There is no universal one-click theming, full session replay, streaming-service catalog or bundled cloud credential. No private configurations or user media belong in the repository.

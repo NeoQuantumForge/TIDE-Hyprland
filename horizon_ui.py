@@ -1,6 +1,7 @@
 """Interactive Horizon settings, with lazy page construction and generation checks."""
 
 import json
+import marketplace, updates
 from copy import deepcopy
 from pathlib import Path
 
@@ -117,6 +118,8 @@ class Hub(QWidget):
             "Utilities": self.utilities,
             "Notes": self.notes,
             "Assistant": lambda v: tools.ai(self, v),
+            "Marketplace": lambda v: marketplace.page(self, v),
+            "Updates": lambda v: updates.page(self, v),
             "Profiles": self.profiles,
             "Recovery": self.recovery,
         }

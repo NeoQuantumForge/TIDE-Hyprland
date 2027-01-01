@@ -4,6 +4,7 @@ import os
 
 os.environ["QT_QUICK_BACKEND"] = "software"
 from test_tide import APP, t, d, home, QTest, patch, unittest, Qt
+from test_distribution import Distribution as Distribution
 from PySide6.QtQuick import QQuickView
 from PySide6.QtCore import QUrl, QPoint, QObject, Slot, Property, QPointF
 from PySide6.QtGui import QWheelEvent

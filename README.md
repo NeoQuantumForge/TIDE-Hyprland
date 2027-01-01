@@ -1,6 +1,6 @@
 # TIDE 5.0 · Horizon
 
-**Arch Linux preview** · [Horizon guide](HORIZON.md) · [Test results](VALIDATION.md) · [Privacy](SECURITY.md)
+**Arch Linux** · [MIT](LICENSE) · [Distro guide](DISTRIBUTION.md) · [Signed updates](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) · [Live ISO builds](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/live.yml) · [Horizon guide](HORIZON.md) · [Test results](VALIDATION.md) · [Privacy](SECURITY.md)
 
 A personal Hyprland desktop for Arch Linux. Start with the coast, five workspaces and a quiet panel. Add a record player, keep a favorite cover on screen, or open a whole studio with one shortcut.
 
@@ -29,7 +29,22 @@ Open **Super + I → Horizon** or run `~/.local/bin/tide horizon`. Start with **
 
 ![Ten new Qt player faces with no track loaded](tide-faces5.webp)
 
-The five Horizon images are offscreen Qt captures. The display example uses simulated outputs. The player gallery arranges the real widgets together. See [release boundaries](HORIZON.md#release-boundaries) for remaining work and [validation](VALIDATION.md) for the live-session checklist.
+The Horizon images are offscreen Qt captures. The display example uses simulated outputs. The player gallery arranges the real widgets together. See [release boundaries](HORIZON.md#release-boundaries) for remaining work and [validation](VALIDATION.md) for the live-session checklist.
+
+## Marketplace and updates
+
+![Horizon Marketplace showing Pacific Glass and a Coast wallpaper preview](tide-marketplace.webp)
+
+Open **Super + I → Horizon → Marketplace** to browse six themes and three live cards. Search offline, import a local catalog or refresh from GitHub on demand. Installing a theme leaves your current look alone until you apply it. Each live card lists the readings it uses and runs in a restricted Linux worker.
+
+| I want to… | Start here |
+|---|---|
+| Try a pack or contribute one | [Marketplace guide](DISTRIBUTION.md#marketplace) |
+| Check a build or restore the previous version | [Manual signed updates](DISTRIBUTION.md#manual-signed-updates) |
+| Review Arch derivatives, Fedora, Ubuntu or Debian | [Distribution profiles and requirements](DISTRIBUTION.md#distribution-profiles) |
+| Try TIDE in a VM | [Arch live image and verification](DISTRIBUTION.md#arch-live-image) |
+
+These features are optional. Check the linked workflow results before downloading. Support outside Arch is experimental.
 
 ## Harbor
 
@@ -166,4 +181,4 @@ Use **← →** for pictures and **↑ ↓** for folders. Enter keeps a picture.
 
 [Gallery](GALLERY.md) · [Art sources](SOURCES.md) · [Contributing](CONTRIBUTING.md) · [Validation](VALIDATION.md) · [Changes](CHANGELOG.md)
 
-No project-wide license has been selected. See the source notes for individual artwork and external collections.
+TIDE code and documentation are available under the [MIT License](LICENSE). Artwork, screenshots, trademarks, external collections and packages on live media retain their separate terms. See [source notes](SOURCES.md).

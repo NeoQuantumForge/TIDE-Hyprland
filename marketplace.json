@@ -1,0 +1,144 @@
+[
+  {
+    "id": "ocean",
+    "title": "Pacific Glass",
+    "kind": "theme",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "Coast with a #55efdf accent and a #091f29 background.",
+    "data": {
+      "wall": "Coast",
+      "accent": "55efdf",
+      "base": "091f29",
+      "text": "e0fbff"
+    }
+  },
+  {
+    "id": "tokyo",
+    "title": "Last train",
+    "kind": "theme",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "Rain with a #ffab8f accent and a #241734 background.",
+    "data": {
+      "wall": "Rain",
+      "accent": "ffab8f",
+      "base": "241734",
+      "text": "fff0f5"
+    }
+  },
+  {
+    "id": "lunar",
+    "title": "Lunar base",
+    "kind": "theme",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "Orbit with a #ffd381 accent and a #151a22 background.",
+    "data": {
+      "wall": "Orbit",
+      "accent": "ffd381",
+      "base": "151a22",
+      "text": "eaeef4"
+    }
+  },
+  {
+    "id": "jade",
+    "title": "Jade mist",
+    "kind": "theme",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "Shrine with a #d2ed9f accent and a #12251e background.",
+    "data": {
+      "wall": "Shrine",
+      "accent": "d2ed9f",
+      "base": "12251e",
+      "text": "f2f5df"
+    }
+  },
+  {
+    "id": "ink",
+    "title": "Winter ink",
+    "kind": "theme",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "Ronin with a #aac8de accent and a #111b29 background.",
+    "data": {
+      "wall": "Ronin",
+      "accent": "aac8de",
+      "base": "111b29",
+      "text": "e3e8f4"
+    }
+  },
+  {
+    "id": "abyss",
+    "title": "Abyss",
+    "kind": "theme",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "Sardinia with a #88deff accent and a #071423 background.",
+    "data": {
+      "wall": "Sardinia",
+      "accent": "88deff",
+      "base": "071423",
+      "text": "e3f3ff"
+    }
+  },
+  {
+    "id": "travel",
+    "title": "Travel companion",
+    "kind": "card",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "A live desktop readout inside Horizon. Refreshes every five seconds while open.",
+    "data": [
+      [
+        "Local time",
+        "clock"
+      ],
+      [
+        "Battery",
+        "battery"
+      ]
+    ]
+  },
+  {
+    "id": "system",
+    "title": "System pulse",
+    "kind": "card",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "A live desktop readout inside Horizon. Refreshes every five seconds while open.",
+    "data": [
+      [
+        "Processor",
+        "cpu"
+      ],
+      [
+        "RAM",
+        "memory"
+      ],
+      [
+        "Up",
+        "uptime"
+      ]
+    ]
+  },
+  {
+    "id": "focus",
+    "title": "Focus clock",
+    "kind": "card",
+    "version": 1,
+    "author": "TIDE",
+    "summary": "A live desktop readout inside Horizon. Refreshes every five seconds while open.",
+    "data": [
+      [
+        "Time",
+        "clock"
+      ],
+      [
+        "Session uptime",
+        "uptime"
+      ]
+    ]
+  }
+]

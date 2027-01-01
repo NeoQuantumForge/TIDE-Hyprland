@@ -1,5 +1,7 @@
 # Art and source credits
 
+TIDE code and documentation are available under the [MIT License](LICENSE). Artwork, screenshots, trademarks, external collections and packages on live media retain their separate terms.
+
 The desktop collection includes 122 AI-generated illustrations. Summit.png is a separate AI-generated alpine illustration for the 3.1 lock screen. Blue Hour and Saturn Rise are renders of the two retained TIDE vector designs. Folder names describe visual themes. The Ghibli set contains original scenes inspired by Japanese animation and has no studio affiliation. The Space prints are imagined compositions, not historical photographs.
 
 The Luffy and Star Wars collections are unofficial fan art. The respective rights holders retain rights to the characters and designs. Gotham is a set of fictional gothic cityscapes. The Third Reich folder contains illustrative scenes of persecution, civilian life, resistance and aftermath. These are imagined compositions, not archival photographs.

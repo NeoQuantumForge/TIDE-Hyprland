@@ -1,15 +1,21 @@
-# TIDE 5.0 Horizon preview validation
+# TIDE 5.0 Horizon validation
 
-The local suite passed **139 tests**. All 16 new cases run as part of the Harbor suite. The settings, displays, panel options, Prism and widget gallery pictures were captured offscreen using real Qt widgets. Example output sizes are 1920 × 1080 and 2560 × 1440. No physical monitor was reconfigured.
+The local suite passed **151 tests**. All 16 Horizon and 12 distribution cases run as part of the Harbor suite. The settings, displays, panel options, Prism and widget gallery pictures were captured offscreen using real Qt widgets. Example output sizes are 1920 × 1080 and 2560 × 1440. No physical monitor was reconfigured.
 
 | New checks | Local evidence |
 |---|---|
 | Migration and defaults | 4.1 settings preserved, Waybar retained, no new bindings, portable v3 and v5 profiles read |
-| User interface | All 16 pages opened and captured without changing settings. Installer plan included selected extras and Harbor packages. |
+| User interface | All 18 pages opened and captured without changing settings. Installer plan included selected extras and Harbor packages. |
 | Displays and windows | Real Hyprland configuration parser accepted generated rules and gestures. Mock IPC exercised confirmation, rejection, expired watchdog and failed commit. Mock clients exercised space and zone geometry. |
 | Music | Temporary and saved widgets handled separately. LRC offsets tested. FFmpeg joined two silent two-second WAVs and ffprobe measured four seconds without overlap and three seconds with a one-second fade. |
 | Privacy and recovery | Live view blocked in privacy mode, checkpoint restoration with safety copy, invalid path rejection, bounded calculator grammar and panel validation |
 | Shell | Mission Control loaded offscreen with a fixture guard. Harbor loaded with a PanelWindow stand-in, example state and the Rust sampler. The native PanelWindow backend was unavailable. |
+
+### Distribution checks
+
+The 151 local checks include 56 desktop, 21 widget, 23 playback and task, 47 Harbor, Horizon and distribution tests, and four Rust tests. The distribution suite validates all seven package plans, simulates APT and DNF, runs the real restricted workers, tests malformed catalog and archive handling, and exercises failed verification, replay refusal and recovery with simulated installers. It assembles the complete ISO overlay against a minimal releng fixture. The Marketplace picture is a real offscreen capture.
+
+Use the [desktop run](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) for hosted signing and container results and the [live ISO run](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/live.yml) for the actual image and QEMU check. These are separate from local results. Bare-metal installation on each distribution, physical monitor and GPU behavior and a real upgrade of a personal machine remain unverified.
 
 ### Still requires a real session
 
@@ -34,7 +40,7 @@ The local suite passed **139 tests**. All 16 new cases run as part of the Harbor
 | Qt Shader Baker | Built aurora.frag.qsb. GPU rendering remains unverified |
 | CAVA 1.0.0 with PCM test input | Received 64-band numeric frames with varying levels using FIFO input. The harness required manual termination. System audio capture was unavailable. |
 
-Tests used an isolated Debian workspace with Arch Hyprland 0.57.2 and Rofi 2.1.2 parsers, Qt for Python 6.12.1 offscreen and the FFmpeg media backend. The workspace had no sound output, GPU or live Wayland session. No audio files are included. The Arch workflow runs independently. The 139 passing tests are local results. Task View uses sample clients in the screenshots and tests. The media privacy tests simulate VLC metadata. The player demo captures the Qt widgets with a local test signal and contains no audio. Lock checks cover generated configuration structure and Studio previews. Native Hyprlock could not connect to a Wayland session here.
+Tests used an isolated Debian workspace with Arch Hyprland 0.57.2 and Rofi 2.1.2 parsers, Qt for Python 6.12.1 offscreen and the FFmpeg media backend. The workspace had no sound output, GPU or live Wayland session. No audio files are included. The Arch workflow runs independently. The 151 passing tests are local results. Task View uses sample clients in the screenshots and tests. The media privacy tests simulate VLC metadata. The player demo captures the Qt widgets with a local test signal and contains no audio. Lock checks cover generated configuration structure and Studio previews. Native Hyprlock could not connect to a Wayland session here.
 
 An offscreen Quickshell 0.3.2 harness used a stand-in for PanelWindow to load Variants, the SystemTray module, the Qt Quick components, a fixture feed and the live Rust reader. The session bus was unavailable. Qt tests used mock tray objects to verify input forwarding and menu coordinates on both panel edges. Qt reported a 6.12.0 / 6.12.1 build mismatch. The workspace blocked local socket listeners and lacked a PanelWindow display backend. Physical hotplug, layer placement, real app menus, compositor IPC, tooltip positioning and session recovery remain live checks. The 4.1 preview stacks two cropped Qt panel renders with bundled Coast and Rain artwork, example desktop values and sample Breeze tray icons. Studio screenshots show the real settings UI with an illustrative DP-1 preference.
 
