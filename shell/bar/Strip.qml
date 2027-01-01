@@ -6,11 +6,40 @@ import "../Harbor.js" as H
 Item {
     id: bar
     property var report: ({})
+    readonly property var prefs: report.panel || ({})
+    readonly property int gutter: prefs.margin ?? 14
+    readonly property bool vertical: ["Left", "Right"].includes(prefs.edge)
+    function route(which) {
+        const action = prefs.actions?.[which];
+        const cmds = {
+            "Studio": "horizon",
+            "Mixer": "sound",
+            "Quick settings": "control",
+            "Music": "music",
+            "Workspaces": "windows",
+            "Notifications": "alerts5",
+            "Palette": "palette5",
+            "Settings": "settings",
+            "Clock": "clock",
+            "Sound up": "louder",
+            "Sound down": "softer"
+        };
+        if (!cmds[action])
+            return false;
+        launch([cmds[action]]);
+        return true;
+    }
+    Rectangle {
+        anchors.fill: parent
+        color: "#0a171c"
+        opacity: bar.prefs.style === "Connected" ? (bar.prefs.opacity ?? 100) * .01 : 0
+    }
     property var stats: ({})
     property var trayItems: []
     property int attentionStatus: 2
     property int passiveStatus: 0
     property color tint: report.skin?.accent ?? "#83efd0"
+    signal preview(var entry)
     signal launch(var args)
     signal toggle(int tab)
     signal menu(var entry, int x, int y)
@@ -18,7 +47,7 @@ Item {
     // A primitive binding keeps delegates and open menus intact between telemetry ticks.
     readonly property string layoutKey: JSON.stringify(report.order || [[], [], []])
     readonly property var order: JSON.parse(layoutKey)
-    readonly property real available: Math.max(0, width - 48)
+    readonly property real available: Math.max(0, width - 2 * gutter - 20)
     readonly property real total: left.natural + middle.natural + right.natural
     // Reserve a usable area for each group even with dozens of tray icons.
     function allocate(ideal) {
@@ -33,7 +62,7 @@ Item {
     Zone {
         id: left
         index: 0
-        x: 14
+        x: bar.gutter
     }
     Zone {
         id: middle
@@ -43,14 +72,15 @@ Item {
     Zone {
         id: right
         index: 2
-        x: bar.width - 14 - width
+        x: bar.width - bar.gutter - width
     }
     component Zone: Rectangle {
         id: zone
         required property int index
         readonly property real natural: modules.width > 0 ? modules.width + 10 : 0
         objectName: "zone-" + index
-        color: "#ed0a171c"
+        color: ["Connected", "Transparent"].includes(bar.prefs.style) ? "transparent" : bar.prefs.style === "Glass" ? "#86102329" : "#ed0a171c"
+        opacity: (bar.prefs.opacity ?? 100) * .01
         height: 38
         radius: 19
         anchors.verticalCenter: parent.verticalCenter
@@ -89,7 +119,7 @@ Item {
             Row {
                 id: modules
                 y: 2
-                spacing: 3
+                spacing: bar.prefs.spacing ?? 3
                 Repeater {
                     model: bar.order[zone.index]
                     delegate: Loader {
@@ -151,7 +181,16 @@ Item {
                                         return "";
                                     }
                                 }
+                                TapHandler {
+                                    acceptedButtons: Qt.MiddleButton | Qt.RightButton
+                                    onTapped: (event, button) => bar.route(button === Qt.MiddleButton ? 1 : 2)
+                                }
+                                WheelHandler {
+                                    onWheel: event => event.accepted = bar.route(event.angleDelta.y > 0 ? 3 : 4)
+                                }
                                 onClicked: {
+                                    if (bar.route(0))
+                                        return;
                                     switch (key) {
                                     case "cpu":
                                     case "battery":
@@ -195,6 +234,15 @@ Item {
                     width: 30
                     height: 30
                     text: modelData
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        width: Math.min(20, H.titles(bar.report, parent.modelData).length * 4)
+                        height: 2
+                        radius: 1
+                        color: parent.chosen ? "#152932" : bar.tint
+                        visible: !!bar.report.panel?.edge
+                    }
                     chosen: bar.report.active === modelData
                     accent: bar.tint
                     onClicked: bar.launch(H.go("workspace", modelData))
@@ -209,11 +257,19 @@ Item {
             Repeater {
                 readonly property string snapshot: JSON.stringify((bar.report.windows || []).slice(0, bar.report.opts?.bar_order ? undefined : bar.width > 1150 ? 3 : 0).map(w => ({
                             app: w.app,
+                            ws: w.ws,
+                            title: w.title,
                             id: w.id
                         })))
                 model: JSON.parse(snapshot)
                 Chip {
                     required property var modelData
+                    onHoveredChanged: bar.preview(hovered ? modelData : null)
+                    Component.onDestruction: if (hovered)
+                        bar.preview(null)
+                    ToolTip.visible: hovered && !bar.report.live
+                    ToolTip.delay: 450
+                    ToolTip.text: [modelData.app, modelData.ws, modelData.title].filter(Boolean).join("  ·  ").replaceAll("<", "&lt;")
                     text: modelData.app.slice(0, 2).toUpperCase()
                     height: 30
                     width: 34

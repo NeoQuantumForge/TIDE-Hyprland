@@ -7,7 +7,13 @@ Row {
     height: 30
     spacing: 1
     Repeater {
-        model: tray.bar.trayItems
+        model: {
+            const list = tray.bar.trayItems;
+            const hidden = (tray.bar.prefs.hidden || "").split(",").map(s => s.trim()).filter(Boolean);
+            const pins = (tray.bar.prefs.pinned || "").split(",").map(s => s.trim()).filter(Boolean);
+            const rank = t => pins.includes(t?.id) ? pins.indexOf(t.id) : pins.length;
+            return Array.from(list).filter(t => !!t && !hidden.includes(t.id)).sort((a, b) => rank(a) - rank(b));
+        }
         delegate: Rectangle {
             id: slot
             required property var modelData
@@ -30,7 +36,11 @@ Row {
                     entry.secondaryActivate();
                 else if (entry.hasMenu && (button === Qt.RightButton || entry.onlyMenu)) {
                     const p = slot.mapToItem(tray.bar, width / 2, 0);
-                    tray.bar.menu(entry, Math.round(p.x), tray.bar.report.bottom ? 0 : tray.bar.height);
+                    if (tray.bar.vertical) {
+                        const right = tray.bar.prefs.edge === "Right";
+                        tray.bar.menu(entry, right ? 0 : tray.bar.height, Math.round(p.x));
+                    } else
+                        tray.bar.menu(entry, Math.round(p.x), tray.bar.report.bottom ? 0 : tray.bar.height);
                 } else if (button === Qt.LeftButton)
                     entry.activate();
             }
@@ -75,7 +85,7 @@ Row {
                 popupType: Popup.Window
                 y: tray.bar.report.bottom ? -height - 12 : slot.height + 12
                 delay: 500
-                text: slot.title + (slot.entry?.tooltipDescription ? "\n" + slot.entry.tooltipDescription : "")
+                text: slot.title + (slot.entry?.id ? "  ·  " + slot.entry.id : "") + (slot.entry?.tooltipDescription ? "\n" + slot.entry.tooltipDescription : "")
                 contentItem: Text {
                     text: tip.text
                     textFormat: Text.PlainText
