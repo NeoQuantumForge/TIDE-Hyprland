@@ -1,0 +1,80 @@
+name: Horizon live ISO
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/live.yml', 'live_iso.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the live profile on a disposable runner
+        run: |
+          mkdir stage out
+          git archive HEAD | tar xf - -C stage
+          df -h .
+          docker run --privileged --rm -v "$PWD/stage:/source:ro" -v "$PWD/out:/out" -w /source archlinux:base bash -ec '
+            pacman -Syu --noconfirm --needed archiso python libisoburn
+            bash live_iso.sh --build /out
+            xorriso -indev /out/tide-horizon-*.iso -report_el_torito plain
+          '
+          cd out
+          sha256sum --check SHA256SUMS
+      - name: Boot the ISO in QEMU and check the live user installation
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios
+          qemu-system-x86_64 -accel tcg -cpu max -m 4096 -smp 2 -vga virtio -display none -nic none \
+            -serial file:boot.log -cdrom out/tide-horizon-*.iso -boot d -no-reboot &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..130}; do
+            if grep -qs TIDE_READY boot.log; then cat boot.log; exit 0; fi
+            kill -0 "$pid" || break
+            sleep 5
+          done
+          cat boot.log
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tide-horizon-live
+          path: out/
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+  sign:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tide-horizon-live
+      - run: sha256sum --check SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-path: 'tide-horizon-*.iso'
+          create-storage-record: false
+      - name: Verify the ISO attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for delay in 2 10 30; do
+            sleep "$delay"
+            gh attestation verify tide-horizon-*.iso -R "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/live.yml" \
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners && exit 0
+          done
+          exit 1

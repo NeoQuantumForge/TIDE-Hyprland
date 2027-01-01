@@ -1,0 +1,82 @@
+name: Signed Horizon desktop
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/arch.yml
+  plans:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:trixie, ubuntu:26.04, fedora:latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the detected host and package manager
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/source:ro" -w /source "$IMAGE" bash -ec '
+            . /etc/os-release
+            if [[ $ID == fedora ]]; then
+              dnf -y install python3
+            else
+              apt-get update
+              apt-get install -y python3
+            fi
+            bash install.sh --list --shell --extras > /tmp/desktop
+            grep -Fx hyprland /tmp/desktop
+            grep -Fx quickshell /tmp/desktop
+            grep -Fx wf-recorder /tmp/desktop
+            python3 -EsB -c "import platforms; assert platforms.detect() == \"$ID\""
+          '
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [check, plans]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: git archive --format=tar.gz --output=tide-desktop.tar.gz HEAD
+      - uses: actions/attest@v4
+        with:
+          subject-path: tide-desktop.tar.gz
+          create-storage-record: false
+      - name: Verify with the same policy as the installed client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -Es - <<'PY'
+          import os, time, subprocess, updates
+          from pathlib import Path
+          for wait in (0, 5, 15, 30):
+              time.sleep(wait)
+              try:
+                  updates.verify(Path(updates.ASSET), os.environ['GITHUB_SHA'])
+                  break
+              except (ValueError, subprocess.TimeoutExpired):
+                  if wait == 30:
+                      raise
+          updates.unpack(Path(updates.ASSET), Path('inspected'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tide-desktop
+          path: tide-desktop.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
