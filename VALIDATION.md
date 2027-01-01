@@ -1,4 +1,4 @@
-# TIDE 4.0 validation
+# TIDE 4.1 validation
 
 ## Automated checks
 
@@ -8,16 +8,20 @@
 | `python3 test_tide.py` | 56 passed, including 16 profile generations, configuration parsing, upgrades, rollback, wallpapers, Canvas and controls |
 | `python3 test_v3.py` | 21 passed, including ten looks, profile validation, widget rendering, persistence, separate covers, monitor fallback, overview filtering, audio decoding, seek and spectrum |
 | `python3 test_afterhours.py` | 23 passed, including v3 profile imports, all five lock configurations, mode reversal, paired-window Lua parsing, Task View, opt-in storage, retention and player animation |
-| `TIDE_TEST_SHELL=1 python3 test_harbor.py` | 11 passed, including an isolated install, component rendering, tab clicks, media state, privacy and panel fallback |
+| `TIDE_TEST_SHELL=1 python3 test_harbor.py` | 19 passed, including connector selection, simulated docking, per-monitor filtering, independent layout migration, keyboard ordering, narrow widths, tray events, an isolated install, component rendering, tab clicks, media state, privacy and panel fallback |
 | `rustc --edition 2021 --test services/pulse.rs` | 4 passed. Also sampled live Linux CPU, memory and network counters |
 | Qt Shader Baker | Built aurora.frag.qsb. GPU rendering remains unverified |
 | CAVA 1.0.0 with PCM test input | Received 64-band numeric frames with varying levels using FIFO input. The harness required manual termination. System audio capture was unavailable. |
 
-Tests used an isolated Debian workspace with Arch Hyprland 0.57.2 and Rofi 2.1.2 parsers, Qt for Python 6.12.1 offscreen and the FFmpeg media backend. The workspace had no sound output, GPU or live Wayland session. No audio files are included. The Arch workflow runs independently. The 115 passing tests are local results. Task View uses sample clients in the screenshots and tests. The media privacy tests simulate VLC metadata. The player demo captures the Qt widgets with a local test signal and contains no audio. Lock checks cover generated configuration structure and Studio previews. Native Hyprlock could not connect to a Wayland session here.
+Tests used an isolated Debian workspace with Arch Hyprland 0.57.2 and Rofi 2.1.2 parsers, Qt for Python 6.12.1 offscreen and the FFmpeg media backend. The workspace had no sound output, GPU or live Wayland session. No audio files are included. The Arch workflow runs independently. The 123 passing tests are local results. Task View uses sample clients in the screenshots and tests. The media privacy tests simulate VLC metadata. The player demo captures the Qt widgets with a local test signal and contains no audio. Lock checks cover generated configuration structure and Studio previews. Native Hyprlock could not connect to a Wayland session here.
 
-An offscreen Quickshell 0.3.2 harness loaded the data processes and Qt Quick components with a fixture feed and the live Rust reader. Qt reported a 6.12.0 / 6.12.1 build mismatch. The workspace blocked local socket listeners and lacked a PanelWindow display backend. Full panel placement, compositor IPC, native drawing and session recovery remain live checks. Harbor screenshots use the actual components, bundled Coast artwork, example apps and media metadata, and a local Rust sample.
+An offscreen Quickshell 0.3.2 harness used a stand-in for PanelWindow to load Variants, the SystemTray module, the Qt Quick components, a fixture feed and the live Rust reader. The session bus was unavailable. Qt tests used mock tray objects to verify input forwarding and menu coordinates on both panel edges. Qt reported a 6.12.0 / 6.12.1 build mismatch. The workspace blocked local socket listeners and lacked a PanelWindow display backend. Physical hotplug, layer placement, real app menus, compositor IPC, tooltip positioning and session recovery remain live checks. The 4.1 preview stacks two cropped Qt panel renders with bundled Coast and Rain artwork, example desktop values and sample Breeze tray icons. Studio screenshots show the real settings UI with an illustrative DP-1 preference.
 
 ## Live session checklist
+
+- [ ] Select a preferred connector, disconnect and restore it, then try every-display mode on mixed DPI outputs. Check local app lists after moving a window, independent drawers and panel reservations on both edges.
+- [ ] Start two StatusNotifier apps. Check icon updates, hover, menus, wheel, middle click, attention state, exit, tray mirroring and privacy. Confirm disabled tray behavior on restart.
+- [ ] Move the tray into the left column and the clock into the right. Save, restart and restore compact mode. Return to Waybar and compare its saved order.
 
 - [ ] From Waybar, enable Harbor. Check top and bottom placement, tray requirements, scaling and display changes. Check the Today, Spaces and Settings pages and verify that returning to Waybar leaves only one panel.
 - [ ] Verify player controls against a local playlist and an MPRIS source independently. Test privacy mode, animation-off and GPU light. Verify graceful Waybar fallback on a stopped shell.

@@ -1,5 +1,12 @@
 # TIDE releases
 
+## 4.1 · Harbor on multiple displays
+
+- Choose the main panel connector or enable a panel and drawer on every connected display. Optionally filter app buttons and workspace cards per screen.
+- Add a StatusNotifier tray with primary, secondary, menu and scroll actions. Show it on the main panel or on all panels.
+- Save a separate Harbor layout in Studio using drag-and-drop or Ctrl + arrows. Crowded groups scroll independently.
+- Keep Aurelian, Waybar and existing shortcuts unchanged. The new options are off by default.
+
 ## 4.0 · Harbor
 
 - Opt into a Quickshell panel with Qt Quick workspace cards, music controls, alert controls and settings. Aurelian and Waybar remain the clean-install defaults.

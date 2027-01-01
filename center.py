@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QLineEdit,
     QListWidget,
+    QTabWidget,
     QAbstractItemView,
     QVBoxLayout,
     QHBoxLayout,
@@ -162,6 +163,71 @@ NAMES = [
 ]
 
 
+def order_editor(win, key):
+    modules = h.MODULES if key == "strips" else h.HARBOR_MODULES
+    names = [*NAMES, "Harbor drawer"]
+    boxes = []
+    hbox = QHBoxLayout()
+
+    class Strip(QListWidget):
+        def keyPressEvent(self, event):
+            offsets = {
+                Qt.Key_Left: (-1, 0),
+                Qt.Key_Right: (1, 0),
+                Qt.Key_Up: (0, -1),
+                Qt.Key_Down: (0, 1),
+            }
+            pos = self.currentRow()
+            if (
+                event.modifiers() != Qt.ControlModifier
+                or event.key() not in offsets
+                or pos < 0
+            ):
+                return super().keyPressEvent(event)
+            dx, dy = offsets[event.key()]
+            i = boxes.index(self) + dx
+            if not 0 <= i < len(boxes):
+                return
+            target = boxes[i]
+            row = min(pos, target.count()) if dx else pos + dy
+            if not dx and not 0 <= row < self.count():
+                return
+            target.insertItem(row, self.takeItem(pos))
+            target.setFocus()
+            target.setCurrentRow(row)
+            collect()
+
+        def dropEvent(self, e):
+            if e.source() not in boxes:
+                return
+            super().dropEvent(e)
+            from PySide6.QtCore import QTimer
+
+            QTimer.singleShot(0, collect)
+
+    def collect():
+        cols = [
+            [modules[names.index(box.item(j).text())] for j in range(box.count())]
+            for box in boxes
+        ]
+        if sorted(sum(cols, [])) == sorted(modules):
+            win.s["plus"][key] = cols
+
+    for name, values in zip(["Left", "Center", "Right"], win.s["plus"][key]):
+        col = QVBoxLayout()
+        box = Strip()
+        boxes.append(box)
+        box.addItems([names[modules.index(k)] for k in values])
+        box.setDragDropMode(QAbstractItemView.DragDrop)
+        box.setDefaultDropAction(Qt.MoveAction)
+        box.setDragDropOverwriteMode(False)
+        box.setMinimumHeight(182)
+        col.addWidget(label(name, "note"))
+        col.addWidget(box)
+        hbox.addLayout(col)
+    return hbox
+
+
 def build(win, v):
     core = win.core
     v.addLayout(
@@ -296,43 +362,17 @@ def build(win, v):
             button("Import profile", load),
         )
     )
-    v.addWidget(label("PANEL ORDER    /    DRAG BETWEEN COLUMNS", "section"))
-    boxes = []
-    hbox = QHBoxLayout()
-
-    class Strip(QListWidget):
-        def dropEvent(self, e):
-            if e.source() not in boxes:
-                return
-            super().dropEvent(e)
-            from PySide6.QtCore import QTimer
-
-            QTimer.singleShot(0, collect)
-
-    def collect():
-        cols = [
-            [h.MODULES[NAMES.index(box.item(j).text())] for j in range(box.count())]
-            for box in boxes
-        ]
-        if sorted(sum(cols, [])) == sorted(h.MODULES):
-            win.s["plus"]["strips"] = cols
-
-    for name, values in zip(["Left", "Center", "Right"], win.s["plus"]["strips"]):
-        col = QVBoxLayout()
-        box = Strip()
-        boxes.append(box)
-        box.addItems([NAMES[h.MODULES.index(k)] for k in values])
-        box.setDragDropMode(QAbstractItemView.DragDrop)
-        box.setDefaultDropAction(Qt.MoveAction)
-        box.setDragDropOverwriteMode(False)
-        box.setMinimumHeight(182)
-        col.addWidget(label(name, "note"))
-        col.addWidget(box)
-        hbox.addLayout(col)
-    v.addLayout(hbox)
+    v.addWidget(label("PANEL ORDER    /    DRAG OR USE CTRL + ARROWS", "section"))
+    editors = QTabWidget()
+    for name, key in (("Waybar", "strips"), ("Harbor", "harbor_strips")):
+        page = QWidget()
+        page.setLayout(order_editor(win, key))
+        editors.addTab(page, name)
+    editors.setCurrentIndex(int(win.s["plus"]["enabled"]["harbor"]))
+    v.addWidget(editors)
     v.addWidget(
         label(
-            "Use Panel & windows to hide modules. Apply changes to keep the order.",
+            "Enable custom Harbor order in Extensions. Apply changes to save both layouts.",
             "note",
         )
     )

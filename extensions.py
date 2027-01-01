@@ -284,6 +284,17 @@ def editor(win, v):
             "section",
         )
     )
+    main_display = QComboBox()
+    main_display.addItem("Automatic", "")
+    for name in dict.fromkeys([*screens, p["harbor_output"]]):
+        if name:
+            main_display.addItem(name, name)
+    main_display.setCurrentIndex(main_display.findData(p["harbor_output"]))
+    main_display.currentIndexChanged.connect(
+        lambda i: p.update(harbor_output=main_display.itemData(i))
+    )
+    box.addLayout(row(label("Main panel and tray"), main_display))
+    box.addWidget(label("Tray also needs Show tray in Panel & windows.", "note"))
     for key in bridge.OPTIONS:
         opt = switch(key)
         opt.setEnabled(bridge.ready() or enabled[key])

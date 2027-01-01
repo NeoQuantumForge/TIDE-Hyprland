@@ -1,4 +1,4 @@
-# TIDE 4.0 · Harbor
+# TIDE 4.1 · Harbor
 
 A personal Hyprland desktop for Arch Linux. Start with the coast, five workspaces and a quiet panel. Add a record player, keep a favorite cover on screen, or open a whole studio with one shortcut.
 
@@ -12,7 +12,9 @@ A personal Hyprland desktop for Arch Linux. Start with the coast, five workspace
 
 ## Harbor
 
-![Optional Harbor panel and player over Coast](tide-coast4.webp)
+![Two Harbor panels with local apps, workspace 2 on Coast and workspace 7 on Rain](tide-displays41.webp)
+
+*Two offscreen panel captures, stacked here for comparison. Each display has its own active workspace and apps. The example tray appears only on the top display.*
 
 **Aurelian stays the default.** Harbor is a second panel built with Quickshell. Open the panel to pause music, change workspaces, check system load or adjust privacy. The original Studio, widget editor and Listening Room work with either panel.
 
@@ -22,7 +24,17 @@ A personal Hyprland desktop for Arch Linux. Start with the coast, five workspace
 
 To try Harbor, follow the [Arch install](#install-on-arch) and add `--shell` to the installer command. In **Super + I → Extensions → Harbor / Quickshell**, enable **Use Harbor instead of Waybar** and apply. The player light is a separate opt-in GPU effect. **Return to Waybar** restores the original panel.
 
-Harbor has a compact fixed strip for one display. Keep Waybar for the tray, movable modules and multi-display bars. The screenshots show offscreen Qt components with illustrative desktop data. See [architecture, build and fallback](HARBOR.md) and [hardware checks](VALIDATION.md).
+### Set up your panels
+
+| [Displays and tray](tide-options41.webp) | [Independent panel order](tide-order41.webp) |
+|---|---|
+| ![Harbor display, tray and order switches](tide-options41.webp) | ![Drag modules or move them with Ctrl and arrows](tide-order41.webp) |
+
+- **Displays** — Pin Harbor to one connector or turn on **Show Harbor on every display**. Each screen has its own drawer. Filter app buttons by display if you like.
+- **System tray** — Enable **Show tray** under Panel & windows and **Enable Harbor system tray** under Extensions. Place StatusNotifier icons on the main panel or repeat them everywhere.
+- **Order** — Enable **Use my Harbor order** in Extensions. Open **Control center → Panel order → Harbor** and drag modules or press **Ctrl + arrows**. Apply changes to save. Your Waybar order stays separate.
+
+All three features start off. [Harbor setup, tray controls and fallback](HARBOR.md) · [Live hardware checklist](VALIDATION.md)
 
 ## Afterhours
 
@@ -40,7 +52,7 @@ Keep a browser and your player side by side. Press **Super + Alt + L**, choose *
 
 ## Install on Arch
 
-Using the **4.0 source ZIP**? Extract it, enter its folder and skip the clone and cd lines. A clone gets the version currently published on the default branch.
+Using the **source ZIP**? Extract it, enter its folder and skip the clone and cd lines. A clone gets the version currently published on the default branch.
 
 Use an installed Arch Linux x86_64 system with working graphics, network, systemd user session and default XDG paths. Back up your configuration. From a TTY outside Hyprland, as your normal user, review the package list first.
 

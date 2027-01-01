@@ -451,7 +451,7 @@ class Studio(QWidget):
             self.stack.addWidget(scroll)
         nav.addStretch()
         nav.addWidget(label("  HYPRLAND    /    LUA", "section"))
-        nav.addWidget(label("  Desktop studio   4.0", "note"))
+        nav.addWidget(label("  Desktop studio   4.1", "note"))
         self.go(page)
         self.preview()
 

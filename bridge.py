@@ -13,6 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 OPTIONS = {
     "harbor": "Use Harbor instead of Waybar",
+    "multi_bar": "Show Harbor on every display",
+    "local_apps": "Limit apps and workspace cards to each display",
+    "bar_tray": "Enable Harbor system tray",
+    "repeat_tray": "Repeat the tray on all panels",
+    "bar_order": "Use my Harbor order from Control center",
     "glow": "Animated light on the player (GPU)",
     "no_stats": "Hide Harbor resource meters",
     "no_player": "Hide Harbor media and transport",
@@ -36,6 +41,7 @@ ASSETS = (
             "Harbor.js",
             "Deck.qml",
             "bar/Strip.qml",
+            "bar/Tray.qml",
             "widgets/Chip.qml",
             "widgets/Meters.qml",
             "overview/Spaces.qml",
@@ -146,6 +152,32 @@ def publish(core, deck):
         return
 
 
+def panel_order(s):
+    import design
+
+    p = s["plus"]
+    opts = p["enabled"]
+    if opts["bar_order"]:
+        strips = p["harbor_strips"]
+    else:
+        strips = [
+            ["custom/tide", "hyprland/workspaces"],
+            ["clock", "wlr/taskbar", "mpris"],
+            ["tray", "network", "pulseaudio", "battery", "harbor", "custom/controls"],
+        ]
+    config = design.panel_config(s)
+    visible = {"harbor"}
+    for side in ("left", "center", "right"):
+        visible.update(config["modules-" + side])
+    if not opts["bar_tray"]:
+        visible.discard("tray")
+    if opts["no_stats"]:
+        visible.difference_update(("cpu", "memory"))
+    if opts["no_player"] or opts["private"]:
+        visible.discard("mpris")
+    return [[m for m in zone if m in visible] for zone in strips]
+
+
 def snapshot(core, s, root):
     import psutil
 
@@ -153,7 +185,24 @@ def snapshot(core, s, root):
     e = p["enabled"]
     flags = s["flags"]
     private = e["private"]
-    active = json.loads(run("hyprctl", "-j", "activeworkspace") or "{}").get("id", 1)
+    monitors = json.loads(run("hyprctl", "-j", "monitors") or "[]")
+    outputs = {
+        m["name"]: dict(id=m["id"], active=m["activeWorkspace"]["id"])
+        for m in monitors
+        if m.get("name") and "id" in m and m.get("activeWorkspace", {}).get("id")
+    }
+    active = next(
+        (
+            outputs[m["name"]]["active"]
+            for m in monitors
+            if m.get("focused") and m.get("name") in outputs
+        ),
+        None,
+    )
+    if active is None:
+        active = json.loads(run("hyprctl", "-j", "activeworkspace") or "{}").get(
+            "id", 1
+        )
     apps = []
     if not e["no_apps"] or flags["Running apps"] or flags["Workspaces"]:
         for w in json.loads(run("hyprctl", "-j", "clients") or "[]"):
@@ -171,12 +220,14 @@ def snapshot(core, s, root):
                 dict(
                     id=addr,
                     ws=n,
+                    monitor=w.get("monitor"),
                     app=w.get("class", "")[:40],
                     title="" if private else w.get("title", "")[:80],
                 )
             )
     spaces = {w["ws"] for w in apps}
     spaces.add(active)
+    spaces.update(o["active"] for o in outputs.values())
     if flags["Keep 1–5"]:
         spaces.update(range(1, 6))
     spaces = sorted(
@@ -198,7 +249,17 @@ def snapshot(core, s, root):
         )
     except (OSError, psutil.Error):
         net = False
+    order = panel_order(s)
+    brightness = ""
+    if any("backlight" in zone for zone in order):
+        fields = run("brightnessctl", "-m").split(",")
+        if len(fields) >= 4 and re.fullmatch(r"\d{1,3}%", fields[3]):
+            brightness = fields[3]
     return dict(
+        outputs=outputs,
+        preferred=p["harbor_output"],
+        order=order,
+        brightness=brightness,
         art=(core.LIVE / "wall.png").resolve().as_uri(),
         flags=flags,
         opts=e,

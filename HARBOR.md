@@ -6,7 +6,40 @@
 
 Back up your configuration. From a TTY outside Hyprland, follow the [install guide](GUIDE.md#install-on-arch) with `bash install.sh --packages --shell`. This adds Quickshell, Rust, GCC and Qt Shader Tools to the package transaction. Use `--shell --list` to inspect packages. If dependencies are already installed, use `bash install.sh --shell`. Compilation runs as your user in the installed version folder. Repeat the flag on upgrades.
 
-Log in and open **Super + I → Extensions → Harbor / Quickshell**. Select **Use Harbor instead of Waybar** and apply. Hardware keys, wallpaper selection, Studio and desktop widgets remain available. Your Waybar strip arrangement stays saved. Harbor has its own fixed layout and uses the primary screen. It does not reproduce Waybar's system tray or individual module ordering. Keep Waybar if those are essential.
+Log in and open **Super + I → Extensions → Harbor / Quickshell**. Select **Use Harbor instead of Waybar** and apply. Hardware keys, wallpaper selection, Studio and desktop widgets remain available. Your Waybar strip arrangement stays saved.
+## Displays
+
+In the same Extensions page, choose **Main panel and tray**. Automatic uses the first screen reported by Quickshell. A saved connector such as DP-1 takes priority when present. If you disconnect it, the first available screen takes over. Connecting it again restores your choice.
+
+**Show Harbor on every display** creates one panel and one independently controlled drawer per screen. They share a single desktop feed and a single resource sampler. Each panel highlights its monitor's active workspace. **Limit apps and workspace cards to each display** filters the app list and occupied workspace numbers by monitor. Keep 1–5 still pins the first five numbers. If monitor information is temporarily unavailable, the panel uses the global workspace list. Hyprland still owns workspace placement.
+
+![Display and tray preferences in Studio](tide-options41.webp)
+
+## System tray
+
+In **Panel & windows**, turn on **Show tray**. In **Extensions → Harbor / Quickshell**, turn on **Enable Harbor system tray**. **Repeat the tray on all panels** mirrors icons on secondary screens. Apply changes. A tray with no registered items takes no space.
+
+| Action | Result |
+|---|---|
+| Left click | Activate the app, or open its menu for menu-only items |
+| Right click | Open the app's menu on the selected panel when available |
+| Middle click | Send the secondary action |
+| Wheel or horizontal scroll | Forward the delta to the app |
+| Hover | Show the title and description unless Privacy is enabled |
+
+Apps decide which actions to implement. A colored outline marks attention requests. Passive icons are dimmed. Missing icons fall back to an initial. This uses Quickshell's StatusNotifierItem service on the session bus. Legacy XEmbed-only icons require a separate bridge. Avoid starting a second tray host alongside Harbor. A missing icon can also mean that the app has its own tray setting disabled.
+
+## Panel order
+
+1. Enable **Use my Harbor order from Control center** in Extensions.
+2. Open **Control center → Panel order → Harbor**. Select a module and press **Ctrl + Left / Right** to switch columns or **Ctrl + Up / Down** to reorder. Dragging also works. The Harbor drawer button itself can move.
+3. Select **Apply changes**. Turn off custom order to use the compact strip again. Your saved order stays available. The Waybar tab edits a separate list.
+
+![Independent Harbor layout in Studio](tide-order41.webp)
+
+The editor keeps hidden modules in the list. **Panel & windows** controls their visibility across panels. CPU and RAM require Show resources. Some modules need hardware or a live player. Privacy suppresses the media title. In a crowded group, use the chevrons or drag sideways to reach more items. Custom order applies to every Harbor panel. The Control center's portable v3 export still carries the Waybar order only.
+
+## Drawer
 
 - **Today** controls the local Listening Room queue or the current playerctl source. A loaded local queue takes priority even on pause. Open Listening Room for independent song art, playlists, player faces and device selection. Network rates sum non-loopback interfaces, which can count VPN traffic twice.
 - **Spaces** shows up to three app buttons per card. Select the number to switch or an app to focus. Open all windows for the full list.

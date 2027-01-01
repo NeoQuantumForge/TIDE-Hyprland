@@ -116,12 +116,21 @@ MODULES = [
 ]
 
 
+HARBOR_MODULES = [*MODULES, "harbor"]
+
+
 def defaults():
     return dict(
         enabled={k: k == "shot" for k in (*TOOLS, *OPTIONS)},
         keys={k: v[0] for k, v in TOOLS.items()},
         mode="Personal",
         strips=[MODULES[:2], MODULES[2:7], MODULES[7:]],
+        harbor_strips=[
+            MODULES[:2],
+            MODULES[2:7],
+            MODULES[7:13] + ["harbor"] + MODULES[13:],
+        ],
+        harbor_output="",
         lock_wall="Follow desktop",
         lock_style="Classic",
         play_mode="Desktop",
@@ -168,13 +177,20 @@ def validate(s):
     afterhours.validate(p)
     if set(p) != set(defaults()) or p["mode"] not in MODES:
         raise ValueError("Unknown desktop settings")
-    if (
-        not isinstance(p["strips"], list)
-        or len(p["strips"]) != 3
-        or not all(type(x) == list for x in p["strips"])
-        or sorted(sum(p["strips"], [])) != sorted(MODULES)
+    for key, modules in (("strips", MODULES), ("harbor_strips", HARBOR_MODULES)):
+        groups = p[key]
+        if (
+            not isinstance(groups, list)
+            or len(groups) != 3
+            or not all(type(x) == list for x in groups)
+            or not all(isinstance(m, str) for group in groups for m in group)
+            or sorted(sum(groups, [])) != sorted(modules)
+        ):
+            raise ValueError("Invalid panel order")
+    if not isinstance(p["harbor_output"], str) or not re.fullmatch(
+        r"[a-zA-Z0-9_.:-]{0,80}", p["harbor_output"]
     ):
-        raise ValueError("Invalid panel order")
+        raise ValueError("Invalid Harbor output")
     for k, lo, hi in [
         ("blur", 0, 8),
         ("time_size", 20, 100),
