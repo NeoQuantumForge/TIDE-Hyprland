@@ -1,0 +1,5 @@
+# Harbor follows Studio's palette unless a hex override is supplied.
+accent = ""
+surface = "#101c22"
+radius = 20
+transition_ms = 200
