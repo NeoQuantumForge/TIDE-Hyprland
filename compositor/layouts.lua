@@ -1,0 +1,10 @@
+hl.monitor({output="",mode="preferred",position="auto",scale="auto"})
+hl.config({
+ general={gaps_in=$inner,gaps_out=$outer,border_size=$border,
+  col={active_border="rgba(${accent}ee)",inactive_border="rgba(${base}88)"},resize_on_border=$resize,layout="$layout"},
+ dwindle={default_split_ratio=1.0},
+ decoration={rounding=$rounding,shadow={enabled=$shadows,range=14,render_power=3,color=0x44000000},
+  blur={enabled=$blur,size=5,passes=2}},
+ misc={disable_hyprland_logo=true,force_default_wallpaper=-1},
+ input={kb_layout="$keyboard",kb_options="$options",touchpad={natural_scroll=$natural}}
+})
