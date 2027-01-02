@@ -23,6 +23,15 @@ export LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
 qemu-img create -f qcow2 disk.qcow2 40G
 # Refuse to accidentally reuse a previous target or an untrusted image path.
 test -f "$iso" && test -f disk.qcow2
+drive=(-drive file=disk.qcow2,if=none,format=qcow2,id=systemdisk -device virtio-blk-pci,drive=systemdisk,serial=TIDEQA)
+target=vda
+account=qastudent
+if [[ ${3:-} == appliance ]]; then
+    [[ $firmware == BIOS ]]
+    drive=(-drive file=disk.qcow2,format=qcow2,if=none,id=rootdisk -device ide-hd,drive=rootdisk,bus=ide.0,serial=TIDEQA)
+    target=sda
+    account=aurelian
+fi
 launch() {
     rm -f monitor
     : > boot.log
@@ -31,7 +40,7 @@ launch() {
       -m 5120 -smp 2 -vga none -device virtio-vga-gl,xres=1280,yres=800 -display gtk,gl=on \
       -device intel-hda -audiodev none,id=nullaudio -device hda-duplex,audiodev=nullaudio \
       -nic none -serial file:boot.log -monitor unix:monitor,server=on,wait=off \
-      -drive file=disk.qcow2,if=virtio,format=qcow2,serial=TIDEQA -no-reboot "$@" &
+      "${drive[@]}" -no-reboot "$@" &
     pid=$!
 }
 console() {
@@ -59,6 +68,7 @@ screen() {
     console "screendump $scratch/result.ppm"
     /usr/bin/python3 -c 'from PIL import Image; Image.open("result.ppm").save("result.png")'
     cp result.png "$here/$firmware.png"
+    tesseract result.png stdout 2>/dev/null | tail -20 || true
 }
 stop() {
     console quit 2>/dev/null || true
@@ -81,7 +91,7 @@ expect() {
     done
     echo "Missing $pattern"; return 1
 }
-launch -smbios type=1,product=TIDE-QA -cdrom "$iso" -boot d
+launch -smbios type=1,product=TIDE-QA -drive "file=$iso,if=none,id=installer,media=cdrom,readonly=on,format=raw" -device ide-cd,drive=installer,bus=ide.1 -boot d
 expect TIDE_LOCK_ACTIVE 250
 console type:tide key:ret
 expect 'TIDE_SETUP 0'
@@ -94,36 +104,55 @@ console key:ret
 expect 'TIDE_SETUP 1$|TIDE_SETUP 1[[:space:]]' 12
 console key:down key:ret
 expect 'TIDE_SETUP 2' 12
-console type:qastudent key:tab key:tab type:tidepublic1234 key:tab type:tidepublic1234 key:ret
+console "type:$account" key:tab key:tab type:tidepublic1234 key:tab type:tidepublic1234 key:ret
 expect 'TIDE_SETUP 3' 12
-console key:spc key:tab 'type:erase vda'
+console key:spc key:tab "type:erase $target"
 screen
 console key:ret
 expect 'TIDE_SETUP DONE' 380
 tail -c 1200 boot.log | tr -cd '\12\15\40-\176'
 stop
+trap - EXIT
+if [[ $target == sda ]]; then
+    bash "$here/appliance.sh" "$here/appliance"
+fi
+trap cleanup EXIT
 # A second process with only the installed disk, no ISO or QA DMI.
 launch -boot c
-sleep 55
+if [[ $target == sda ]]; then
+    for n in {1..45}; do
+        sleep 4
+        screen
+        if tesseract result.png stdout 2>/dev/null | grep -qi 'new password'; then break; fi
+    done
+    console type:freshwelcome5487 key:ret
+    sleep 1
+    console type:freshwelcome5487 key:ret
+    sleep 6
+    password=freshwelcome5487
+else
+    sleep 55
+    password=tidepublic1234
+fi
 screen
-console type:qastudent key:ret
+console "type:$account" key:ret
 sleep 2
-console type:tidepublic1234 key:ret
+console "type:$password" key:ret
 sleep 35
 screen
 console key:meta_l-ret
 sleep 5
 console 'type:sudo -v' key:ret
 sleep 2
-console type:tidepublic1234 key:ret
+console "type:$password" key:ret
 sleep 2
 console 'type:tide doctor | sudo -n tee /dev/ttyS0' key:ret
 expect 'Configured desktop service processes present' 20
 expect 'Theme: Lagoon' 3
 console 'type:findmnt -n -o source / | sudo -n tee /dev/ttyS0' key:ret
-expect '/dev/vda3' 8
+expect "/dev/${target}3" 8
 console 'type:test ! -e /opt/tide && test ! -e /home/tide && test ! -e /etc/sudoers.d/tide-live && whoami | sudo -n tee /dev/ttyS0' key:ret
-expect qastudent 10
+expect "$account" 10
 console 'type:exit' key:ret
 sleep 2
 echo "PASS $firmware installed root, manual login, administrator, Hyprland, Aurelian and desktop services without the ISO"

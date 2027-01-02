@@ -321,3 +321,73 @@ class Distribution(unittest.TestCase):
         for current in [[], [disk | dict(seq=82)]]:
             with self.assertRaises(ValueError):
                 ti.validate(req, current)
+
+    def test_installer_review_invalidated(self):
+        import install_window as ui
+
+        disk = dict(
+            path="/dev/vda",
+            seq=2,
+            size=40 * ui.ti.GiB,
+            model="Example",
+            serial="ABC",
+            partitions=[],
+        )
+        with (
+            patch.object(ui.ti, "disks", return_value=[disk]) as scan,
+            patch.object(ui, "QProcess") as process,
+        ):
+            win = ui.Setup()
+            self.addCleanup(win.close)
+            win.advance()
+            win.advance()
+            self.assertEqual(win.page, 1)
+            win.drive.setCurrentIndex(1)
+            win.advance()
+            win.user.setText("qastudent")
+            win.password.setText("long test password")
+            win.advance()
+            self.assertEqual(win.page, 2)
+            win.repeat.setText(win.password.text())
+            win.advance()
+            self.assertEqual(win.page, 3)
+            win.ack.setChecked(True)
+            win.confirm.setText("erase vda")
+            win.previous()
+            win.advance()
+            self.assertFalse(win.ack.isChecked())
+            self.assertFalse(win.confirm.text())
+            win.ack.setChecked(True)
+            win.confirm.setText("erase vda")
+            scan.return_value = [disk | dict(seq=3)]
+            win.advance()
+            self.assertIn("Disk changed", win.error.text())
+            process.assert_not_called()
+
+    def test_corrupt_media_stops_before_writes(self):
+        import tide_install as ti
+
+        source = self.root / "airootfs.sfs"
+        source.write_bytes(b"truncated")
+        (self.root / "airootfs.sha512").write_text("0" * 128)
+        disk = dict(path="/dev/vda", seq=9)
+        req = dict(
+            disk=disk,
+            user="qastudent",
+            host="test",
+            password="test credential",
+            ack=True,
+            confirm="erase vda",
+            zone="UTC",
+        )
+        with (
+            patch.object(ti, "disks", return_value=[disk]),
+            patch.object(ti, "MEDIA", self.root),
+            patch.object(ti, "SOURCE", source),
+            patch.object(ti, "run") as run,
+            patch.object(ti, "partition") as partition,
+        ):
+            with self.assertRaisesRegex(ValueError, "Damaged installation media"):
+                ti.perform(req)
+            partition.assert_not_called()
+            run.assert_not_called()
