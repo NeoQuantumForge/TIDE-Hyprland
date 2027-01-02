@@ -2,7 +2,7 @@ name: Horizon live ISO
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/live.yml', 'live_iso.sh', 'live_probe.py', 'live_vm.sh']
+    paths: ['.github/workflows/live.yml', 'live_iso.sh', 'live_probe.py', 'live_vm.sh', 'install_window.py', 'tide_install.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -72,9 +72,9 @@ jobs:
         run: |
           (cd out && sha256sum --check SHA256SUMS)
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-gui seabios ovmf xvfb xauth libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 libgles2 libglx-mesa0 mesa-utils python3-pil acl
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-gui seabios ovmf xvfb xauth libgl1-mesa-dri libegl1 libegl-mesa0 libgl1 libgles2 libglx-mesa0 mesa-utils python3-pil acl qemu-utils tesseract-ocr
           if [[ -c /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
-      - name: Test firmware, live session, outputs and sound
+      - name: Test live desktop, graphical install and independent disk boot
         env:
           BOOT_MODE: ${{ matrix.firmware }}
         run: bash live_vm.sh "$BOOT_MODE" out/tide-horizon-*.iso
