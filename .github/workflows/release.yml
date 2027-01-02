@@ -1,8 +1,5 @@
 name: Publish verified live ISO
 on:
-  push:
-    branches: [main]
-    paths: [".github/workflows/release.yml"]
   workflow_dispatch:
     inputs:
       run_id:
@@ -21,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == 'ab73b7ac19487a81153b83535f2b4fe55e083f58')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -29,8 +26,8 @@ jobs:
       contents: write
       attestations: read
     env:
-      RUN_ID: ${{ inputs.run_id || '53234277523' }}
-      TAG: ${{ inputs.tag || 'v5.0.0' }}
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Require the tested main build and verify its original bytes
@@ -57,9 +54,6 @@ jobs:
           test "$(stat -c %s "$iso")" -lt 2147483648
           sha256sum "$iso" | cmp - SHA256SUMS
           hash=$(cut -d' ' -f1 SHA256SUMS)
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            [[ "$sha" == '5f4b8b2e8189bae07260fcce194262ee7b9bd686' && "$hash" == 'fa9729c9e4bfc94230dc1c377d2304d350a7f50236e893b870819407d2c7a1e8' ]]
-          fi
           gh attestation download "$iso" --repo "$GH_REPO"
           mv "sha256:$hash.jsonl" "$iso.sigstore.jsonl"
           gh attestation verify "$iso" --repo "$GH_REPO" --bundle "$iso.sigstore.jsonl" \
