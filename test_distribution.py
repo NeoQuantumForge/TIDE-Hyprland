@@ -259,3 +259,65 @@ class Distribution(unittest.TestCase):
             "etc/skel/.bash_profile",
         ]:
             subprocess.run(["bash", "-n", fs / path], check=True)
+
+    def test_target_filters(self):
+        import tide_install as ti
+
+        base = dict(
+            name="nvme0n1",
+            type="disk",
+            size=40 * ti.GiB,
+            ro=False,
+            rm=False,
+            tran="nvme",
+            mountpoints=[None],
+        )
+        self.assertTrue(ti.candidate(base, set()))
+        for change in [
+            dict(name="loop0"),
+            dict(type="rom"),
+            dict(ro=True),
+            dict(rm=True),
+            dict(tran="usb"),
+            dict(size=25 * ti.GiB),
+            dict(mountpoints=["/run/archiso/bootmnt"]),
+        ]:
+            self.assertFalse(ti.candidate(base | change, set()))
+        part = base | dict(name="nvme0n1p1", type="part")
+        for change in [
+            dict(type="crypt"),
+            dict(type="lvm"),
+            dict(mountpoints=["/home"]),
+        ]:
+            self.assertFalse(ti.candidate(base | dict(children=[part | change]), set()))
+        self.assertFalse(ti.candidate(base | dict(children=[part]), {"/dev/nvme0n1p1"}))
+
+    def test_target_confirmation(self):
+        import tide_install as ti
+
+        disk = dict(path="/dev/vda", seq=81)
+        req = dict(
+            user="qastudent",
+            host="tide-pc",
+            zone="UTC",
+            password="sample for tests",
+            ack=True,
+            disk=disk,
+            confirm="erase vda",
+        )
+        self.assertEqual(ti.validate(req, [disk]), "/dev/vda")
+        for change in [
+            dict(ack=False),
+            dict(user="root"),
+            dict(host="-f"),
+            dict(password="short"),
+            dict(user="tide"),
+            dict(zone="../etc"),
+            dict(password="new\nroot:pass"),
+            dict(confirm="erase sda"),
+        ]:
+            with self.assertRaises(ValueError):
+                ti.validate(req | change, [disk])
+        for current in [[], [disk | dict(seq=82)]]:
+            with self.assertRaises(ValueError):
+                ti.validate(req, current)

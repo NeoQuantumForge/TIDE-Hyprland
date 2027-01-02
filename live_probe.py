@@ -162,7 +162,20 @@ def desktop():
     print("TIDE_PROBE_DONE")
 
 
+def welcome():
+    os.environ["QT_QPA_PLATFORM"] = "wayland"
+    os.execv("/usr/bin/python3", ["python3", "-uEsB", "/opt/tide/install_window.py"])
+
+
 if __name__ == "__main__":
+    if (
+        sys.argv[1:] == ["--welcome"]
+        and os.geteuid()
+        and Path("/run/tide-live").exists()
+    ):
+        until("desktop", session, 150)
+        time.sleep(2)
+        welcome()
     if (
         os.geteuid() == 0
         or Path("/sys/class/dmi/id/product_name").read_text().strip() != "TIDE-QA"
@@ -171,6 +184,7 @@ if __name__ == "__main__":
     os.chdir(Path.home())
     try:
         desktop()
+        welcome()
     except Exception:
         for folder in [
             Path(os.environ["XDG_RUNTIME_DIR"]),

@@ -6,7 +6,40 @@ releng=/usr/share/archiso/configs/releng
 
 additions() {
     bash "$src/install.sh" --distro arch --list
-    echo mesa
+    cat <<'PACKAGES'
+base
+linux
+linux-firmware
+sof-firmware
+intel-ucode
+amd-ucode
+mesa
+mkinitcpio
+mkinitcpio-archiso
+mkinitcpio-nfs-utils
+arch-install-scripts
+syslinux
+grub
+efibootmgr
+squashfs-tools
+dosfstools
+e2fsprogs
+sudo
+pv
+nbd
+nfs-utils
+memtest86+
+memtest86+-efi
+edk2-shell
+virtualbox-guest-utils-nox
+wpa_supplicant
+wireless-regdb
+alsa-utils
+nano
+less
+git
+noto-fonts
+PACKAGES
 }
 
 prepare() {
@@ -14,24 +47,49 @@ prepare() {
     test -f "$template/profiledef.sh"
     test -f "$template/packages.x86_64"
     mkdir -m 755 -- "$profile"
-    cp -a -- "$template/." "$profile/"
+    # Import the boot menus only. The shared root is a clean package installation,
+    # never the rescue profile's cloud-init, SSH, root account or recovery scripts.
+    for name in profiledef.sh pacman.conf syslinux grub efiboot; do
+        if [[ -e "$template/$name" ]]; then cp -a -- "$template/$name" "$profile/"; fi
+    done
     fs="$profile/airootfs"
     units="$fs/etc/systemd/system"
-    { cat "$template/packages.x86_64"; echo; additions; } | LC_ALL=C sort -u > "$profile/packages.x86_64"
+    additions | LC_ALL=C sort -u > "$profile/packages.x86_64"
     cat >> "$profile/profiledef.sh" <<'PROFILE'
 
 iso_name="tide-horizon"
-iso_application="TIDE 5.0 Horizon live desktop"
+iso_application="TIDE Horizon - Live desktop and Arch installer"
+iso_version="5.1.0"
+file_permissions=()
 iso_publisher="TIDE <https://github.com/NeoQuantumForge/TIDE-Hyprland>"
 airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '17' '-b' '1M')
 PROFILE
     mkdir -p "$fs/opt/tide" "$fs/etc/skel" "$units/getty@tty1.service.d" "$units/multi-user.target.wants"
+    mkdir -p "$fs/etc/mkinitcpio.conf.d" "$fs/etc/systemd/system-generators" "$fs/etc/systemd/logind.conf.d" "$fs/usr/share/applications"
+    printf '%s\n' 'HOOKS=(base udev microcode modconf memdisk archiso archiso_loop_mnt block filesystems keyboard)' 'COMPRESSION="zstd"' > "$fs/etc/mkinitcpio.conf.d/archiso.conf"
+    echo 'LANG=C.UTF-8' > "$fs/etc/locale.conf"
+    echo 'tide-live' > "$fs/etc/hostname"
+    ln -s /dev/null "$fs/etc/systemd/system-generators/systemd-gpt-auto-generator"
+    printf '[Login]\nHandleLidSwitch=ignore\n' > "$fs/etc/systemd/logind.conf.d/do-not-suspend.conf"
+    cat > "$fs/usr/share/applications/tide-install.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Install TIDE
+Comment=Install Arch Linux and the Aurelian desktop to a dedicated disk
+Icon=drive-harddisk
+Exec=/usr/bin/python3 -EsB /opt/tide/install_window.py
+Categories=System;
+Terminal=false
+DESKTOP
+    if [[ -d "$profile/syslinux" ]]; then
+        sed -i 's/Arch Linux install medium/TIDE Horizon - Install or try Arch Linux/g' "$profile"/syslinux/archiso_sys-linux.cfg "$profile"/efiboot/loader/entries/01-archiso-linux.conf
+    fi
     (cd "$src"; /usr/bin/python3 -EsB - "$fs/opt/tide" <<'PY'
 from pathlib import Path
 import shutil, sys
 import tide
-for name in set(tide.ASSETS) | {"install.sh", "live_probe.py"}:
+for name in set(tide.ASSETS) | {"install.sh", "live_probe.py", "tide_install.py", "install_window.py"}:
     origin = Path(name)
     if not origin.resolve().is_relative_to(Path.cwd()) or origin.is_symlink():
         raise ValueError(name)
@@ -48,6 +106,10 @@ PY
     cat > "$fs/opt/tide/live-user" <<'USER'
 set -eu
 passwd -l root
+touch /run/tide-live
+install -d -m 750 /etc/sudoers.d
+printf '%s\n' 'tide ALL=(root) NOPASSWD: /usr/bin/python3 -I -B /opt/tide/tide_install.py --install' > /etc/sudoers.d/tide-live
+chmod 0440 /etc/sudoers.d/tide-live
 if ! id tide >/dev/null 2>&1; then
     useradd -m -s /bin/bash tide
     echo 'tide:tide' | chpasswd
@@ -65,6 +127,9 @@ if [[ $(tty) == /dev/tty1 ]]; then
     export PATH="$HOME/.local/bin:$PATH"
     echo 'TIDE Horizon live session. Temporary user and password are both tide.'
     if [[ -x "$HOME/.local/bin/tide" ]] || /usr/bin/python3 -Es /opt/tide/tide.py install; then
+        if [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) != TIDE-QA ]]; then
+            /usr/bin/python3 -EsB /opt/tide/live_probe.py --welcome &
+        fi
         start-hyprland
     fi
     echo 'Run start-hyprland to retry, or systemctl poweroff to shut down.'
@@ -82,7 +147,7 @@ Type=oneshot
 ExecStart=/usr/bin/bash /opt/tide/live-check
 StandardOutput=tty
 TTYPath=/dev/ttyS0
-TimeoutStartSec=640
+TimeoutStartSec=2400
 [Install]
 WantedBy=multi-user.target
 SERVICE
