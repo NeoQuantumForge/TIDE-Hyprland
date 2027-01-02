@@ -149,9 +149,16 @@ if [[ $target == sda ]]; then
 fi
 trap cleanup EXIT
 # A second process with only the installed disk, no ISO or QA DMI.
-launch -boot c
+if [[ $firmware == UEFI ]]; then
+    # Select the installed disk in the firmware boot order. OVMF otherwise
+    # puts its internal shell ahead of the generic removable-media path.
+    drive[3]+=",bootindex=1"
+    launch
+else
+    launch -boot c
+fi
 if [[ $target == sda ]]; then
-    for n in {1..45}; do
+    for n in {1..17}; do
         sleep 4
         screen
         if tesseract result.png stdout 2>/dev/null | grep -Eqi 'password|aurelian'; then break; fi
