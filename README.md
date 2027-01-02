@@ -1,6 +1,6 @@
 # TIDE 5.0 · Horizon
 
-**Arch Linux** · [MIT](LICENSE) · [Distro guide](DISTRIBUTION.md) · [Signed updates](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) · [Live ISO builds](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/live.yml) · [Horizon guide](HORIZON.md) · [Test results](VALIDATION.md) · [Privacy](SECURITY.md)
+**Arch Linux** · [MIT](LICENSE) · [Distro guide](DISTRIBUTION.md) · [Signed updates](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) · [Download live ISO](https://github.com/NeoQuantumForge/TIDE-Hyprland/releases/tag/v5.0.0) · [Horizon guide](HORIZON.md) · [Test results](VALIDATION.md) · [Privacy](SECURITY.md)
 
 A personal Hyprland desktop for Arch Linux. Start with the coast, five workspaces and a quiet panel. Add a record player, keep a favorite cover on screen, or open a whole studio with one shortcut.
 
@@ -10,7 +10,7 @@ A personal Hyprland desktop for Arch Linux. Start with the coast, five workspace
 
 **Aurelian** is the default look. Workspaces 1–5 stay on the left. Extra workspaces appear while active or occupied. Apps, time and music live in the middle. Connections and power stay on the right. Upgrades preserve your existing preferences.
 
-> These images are offscreen captures of TIDE's Qt interface. Desktop previews include illustrative time, apps and device values. The overview uses example windows. The music captures use a local audio test signal and bundled artwork. Live Arch desktop and physical sound checks are still pending.
+> These images are offscreen captures of TIDE's Qt interface. Desktop previews include illustrative time, apps and device values. The overview uses example windows. The music captures use a local audio test signal and bundled artwork. The live desktop was tested separately in BIOS and UEFI virtual machines. Physical sound checks are still pending.
 
 ## What's new in Horizon
 
@@ -85,6 +85,14 @@ Keep a browser and your player side by side. Press **Super + Alt + L**, choose *
 **Lock screen** keeps Classic by default. Pick Summit for an uncluttered alpine clock, Night train for a city at dusk, Observatory for a right-aligned clock or Ink for a solid background. [Customize the clock and prompt](GUIDE.md#lock-screen).
 
 ![Studio previews of the four new lock screen styles. Actual Hyprlock placement varies by display.](tide-locks.webp)
+
+## Try it without installing
+
+**[Download TIDE 5.0 Horizon ISO · x86_64 · 1.93 GiB](https://github.com/NeoQuantumForge/TIDE-Hyprland/releases/download/v5.0.0/tide-horizon-2027.01.02-x86_64.iso)** · [Verify the image](DISTRIBUTION.md#arch-live-image) · [Boot tests](VALIDATION.md)
+
+Get the checksum and Sigstore bundle from [release assets](https://github.com/NeoQuantumForge/TIDE-Hyprland/releases/tag/v5.0.0). These files stay available after the temporary GitHub Actions archive expires. The source ZIP contains the project files only.
+
+Attach the verified image as a virtual DVD. Use at least 4 GiB RAM, virtio graphics with 3D acceleration and BIOS or UEFI with Secure Boot off. The temporary user and password are both `tide`. Changes disappear at shutdown. Avoid storing secrets in a live session.
 
 ## Install on Arch
 

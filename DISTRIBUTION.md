@@ -1,6 +1,6 @@
 # TIDE 5.0 · Distribution guide
 
-[Desktop](README.md) · [Signed builds](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) · [Live images](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/live.yml) · [Checks](VALIDATION.md)
+[Desktop](README.md) · [Signed builds](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/horizon.yml) · [Live images](https://github.com/NeoQuantumForge/TIDE-Hyprland/releases) · [Checks](VALIDATION.md)
 
 A fresh login starts Aurelian with Coast, Lagoon and Waybar. No catalog sync, background updater, extension or remote collection runs at login. A normal upgrade reads your current preferences.
 
@@ -78,16 +78,17 @@ Use system Python 3.11 or later, PySide6, systemd, default XDG paths and a worki
 
 ## Arch live image
 
-Use only an image from a successful **Horizon live ISO** workflow. Download and extract the `tide-horizon-live` artifact within 14 days. In that directory, check both the checksum and provenance. Replace the SHA with the commit shown on the run.
+Use the [v5.0.0 GitHub Release](https://github.com/NeoQuantumForge/TIDE-Hyprland/releases/tag/v5.0.0) for a persistent download. Release assets stay available independently of the temporary 14-day workflow archive. Use a clean directory to download the ISO, checksum file and provenance bundle. With a recent GitHub CLI, run the following commands. The expected commit is specific to this release.
 
 ```bash
+gh release download v5.0.0 -R NeoQuantumForge/TIDE-Hyprland
 sha256sum --check SHA256SUMS
-gh attestation verify tide-horizon-*.iso -R NeoQuantumForge/TIDE-Hyprland \
+gh attestation verify tide-horizon-*.iso --bundle tide-horizon-*.iso.sigstore.jsonl -R NeoQuantumForge/TIDE-Hyprland \
   --signer-workflow NeoQuantumForge/TIDE-Hyprland/.github/workflows/live.yml \
-  --source-ref refs/heads/main --source-digest FULL_COMMIT_SHA --deny-self-hosted-runners
+  --source-ref refs/heads/main --source-digest 5f4b8b2e8189bae07260fcce194262ee7b9bd686 --deny-self-hosted-runners
 ```
 
-Try the ISO as a virtual optical disk in an isolated x86_64 VM with 4 GiB or more RAM, virtio graphics and no personal disks. The temporary user and password are both **tide**. Do not store secrets in this session. SSH is masked. The live profile launches the personal layout on tty1 and provides a shell if startup fails. Shut down with `systemctl poweroff`. Changes live in the temporary overlay. For permanent use, install TIDE separately on an installed OS.
+Try the ISO as a virtual optical disk in an isolated x86_64 VM with 4 GiB or more RAM, virtio graphics with 3D acceleration, Secure Boot off and no personal disks. The temporary user and password are both **tide**. Do not store secrets in this session. SSH is masked. The live profile launches the personal layout on tty1 and provides a shell if startup fails. Shut down with `systemctl poweroff`. Changes live in the temporary overlay. For permanent use, install TIDE separately on an installed OS.
 
 ### Build from source
 
@@ -100,4 +101,8 @@ bash live_iso.sh --prepare /tmp/tide-profile
 sudo bash live_iso.sh --build "$PWD/out"
 ```
 
-The review directory must be new. The build prepares a fresh profile independently. Check `out/SHA256SUMS` from inside `out`. Local builds have no GitHub attestation. Discard the build VM afterward. The hosted smoke check boots without a network or target disk and waits for a serial startup marker after the launcher and configuration exist. This does not verify graphical rendering or hardware support.
+The review directory must be new. The build prepares a fresh profile independently. Check `out/SHA256SUMS` from inside `out`. Local builds have no GitHub attestation. Discard the build VM afterward. The [image workflow](https://github.com/NeoQuantumForge/TIDE-Hyprland/actions/workflows/live.yml) builds one image and boots it separately with SeaBIOS and OVMF. The guest reports its firmware from the kernel. The extra desktop checks run only in a VM explicitly identified as TIDE-QA. They use a disposable session, virtual outputs and silent audio. Real GPU drivers, physical sound and suspend still require a laptop.
+
+### Publish a later build
+
+From **Actions → Horizon live ISO**, run the build on main. Check both firmware jobs for warnings as well as the signing result. Copy the numeric run ID from the URL after `/actions/runs/`. While the temporary artifact is available, open **Actions → Publish verified live ISO → Run workflow**. Select main and supply the run ID and a new version tag such as `v5.0.1`. The publisher checks the source and proof, verifies three draft assets and compares the public downloads to the local files. It refuses to replace a tag. Keep the image and build commit linked in the release notes.
