@@ -33,6 +33,13 @@ if [[ ${3:-} == appliance ]]; then
     account=aurelian
 fi
 launch() {
+    # Some hosted runners recreate /dev/kvm after the final VM exits.
+    # Restore only the same runner user's access before the next boot.
+    if [[ "${accel[1]}" == kvm && ${GITHUB_ACTIONS:-} == true ]]; then
+        sudo udevadm settle
+        sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+        [[ -r /dev/kvm && -w /dev/kvm ]]
+    fi
     rm -f monitor
     : > boot.log
     xvfb-run -a -s '-screen 0 1600x1000x24 +extension GLX' \
@@ -43,6 +50,8 @@ launch() {
       -nic none -serial file:boot.log -qmp unix:monitor,server=on,wait=off \
       "${drive[@]}" -no-reboot "$@" &
     pid=$!
+    sleep 2
+    kill -0 "$pid"
 }
 console() {
     python3 - "$@" <<'PY'

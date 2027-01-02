@@ -13,7 +13,6 @@ loop=$(sudo losetup --find --show --partscan "$PWD/tide.raw")
 [[ $loop =~ ^/dev/loop[0-9]+$ ]]
 detach() {
     if mountpoint -q target; then sudo umount target; fi
-
     sudo losetup -d "$loop"
 }
 trap detach EXIT
@@ -34,7 +33,10 @@ mkdir -p /var/lib/dbus
 ln -s /etc/machine-id /var/lib/dbus/machine-id
 # Physical device firmware belongs on the laptop ISO. Avoid invoking initramfs
 # hooks on the runner. The installed kernel already includes AHCI support.
-mapfile -t fw < <(pacman -Qq | grep -E '^linux-firmware($|-)')
+pacman -Qq | grep -E "^linux-firmware($|-)" > /tmp/tide-fw
+mapfile -t fw < /tmp/tide-fw
+rm /tmp/tide-fw
+(( ${#fw[@]} > 0 ))
 pacman -Rdd --noconfirm --noscriptlet --dbonly "${fw[@]}" sof-firmware
 rm -rf /usr/lib/firmware
 mkdir -p /usr/lib/firmware /usr/local/sbin
