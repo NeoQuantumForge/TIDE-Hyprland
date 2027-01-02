@@ -87,13 +87,18 @@ qemu-img compare -f raw -F vmdk tide.raw "$name.vmdk"
 rm tide.raw
 size=$(stat -c%s "$name.vmdk")
 echo "Compressed virtual disk $size bytes"
+# Portable OVF for Workstation, plus optional native settings for VirtualBox.
+# Otherwise VBoxManage defaults to an unaccelerated 16 MB legacy adapter.
+volume=$(cat /proc/sys/kernel/random/uuid)
+machine=$(cat /proc/sys/kernel/random/uuid)
+mac=080027$(python3 -c 'import secrets;print(secrets.token_hex(3).upper())')
 cat > "$name.ovf" <<OVF
 <?xml version="1.0" encoding="UTF-8"?>
 <Envelope xmlns="http://schemas.dmtf.org/ovf/envelope/1" xmlns:ovf="http://schemas.dmtf.org/ovf/envelope/1" xmlns:rasd="http://schemas.dmtf.org/wbem/wscim/1/cim-schema/2/CIM_ResourceAllocationSettingData" xmlns:vssd="http://schemas.dmtf.org/wbem/wscim/1/cim-schema/2/CIM_VirtualSystemSettingData" xmlns:vmw="http://www.vmware.com/schema/ovf" xmlns:vbox="http://www.virtualbox.org/ovf/machine">
  <References><File ovf:id="file1" ovf:href="$name.vmdk" ovf:size="$size"/></References>
  <DiskSection>
   <Info>System volume</Info>
-  <Disk ovf:diskId="disk1" ovf:fileRef="file1" ovf:capacity="42949672960" ovf:format="http://www.vmware.com/interfaces/specifications/vmdk.html#streamOptimized"/>
+  <Disk vbox:uuid="$volume" ovf:diskId="disk1" ovf:fileRef="file1" ovf:capacity="42949672960" ovf:format="http://www.vmware.com/interfaces/specifications/vmdk.html#streamOptimized"/>
  </DiskSection>
  <NetworkSection><Info>Networking</Info><Network ovf:name="NAT"><Description>Private NAT</Description></Network></NetworkSection>
  <VirtualSystem ovf:id="TIDE-Horizon">
@@ -126,7 +131,30 @@ cat > "$name.ovf" <<OVF
     <vmw:Config ovf:required="false" vmw:key="enable3DSupport" vmw:value="true"/>
     <vmw:Config ovf:required="false" vmw:key="videoRamSizeInKB" vmw:value="131072"/>
    </Item>
+   <Item ovf:required="false">
+    <rasd:AutomaticAllocation>true</rasd:AutomaticAllocation><rasd:ElementName>Sound</rasd:ElementName><rasd:InstanceID>7</rasd:InstanceID><rasd:ResourceSubType>vmware.soundcard.hdaudio</rasd:ResourceSubType><rasd:ResourceType>35</rasd:ResourceType>
+   </Item>
   </VirtualHardwareSection>
+  <vbox:Machine ovf:required="false" version="1.16-linux" uuid="{$machine}" name="TIDE Horizon" OSType="ArchLinux_64" snapshotFolder="Snapshots">
+   <ovf:Info>VirtualBox guest settings</ovf:Info>
+   <Hardware>
+    <CPU count="2"><PAE enabled="true"/><LongMode enabled="true"/></CPU>
+    <Memory RAMSize="5120"/>
+    <Boot>
+     <Order position="1" device="HardDisk"/><Order position="2" device="None"/>
+     <Order position="3" device="None"/><Order position="4" device="None"/>
+    </Boot>
+    <Display controller="VMSVGA" VRAMSize="128" accelerate3D="true"/>
+    <BIOS><IOAPIC enabled="true"/></BIOS>
+    <Network><Adapter slot="0" enabled="true" MACAddress="$mac" type="82540EM"><NAT/></Adapter></Network>
+    <AudioAdapter controller="HDA" codec="STAC9221" driver="Default" enabled="true" enabledIn="false" enabledOut="true"/>
+   </Hardware>
+   <StorageControllers>
+    <StorageController name="SATA" type="AHCI" PortCount="1" Bootable="true">
+     <AttachedDevice type="HardDisk" port="0" device="0"><Image uuid="{$volume}"/></AttachedDevice>
+    </StorageController>
+   </StorageControllers>
+  </vbox:Machine>
  </VirtualSystem>
 </Envelope>
 OVF
