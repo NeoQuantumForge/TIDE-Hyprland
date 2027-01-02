@@ -219,6 +219,8 @@ def configure(root, path, req, root_id, esp_id):
     for file in (
         "systemd/system/getty@tty1.service.d/autologin.conf",
         "systemd/system/sshd.service",
+        "systemd/system/serial-getty@ttyS0.service",
+        "systemd/system/systemd-firstboot.service",
         "systemd/system/sshd.socket",
         "systemd/system/systemd-networkd.service",
         "systemd/system/systemd-networkd.socket",

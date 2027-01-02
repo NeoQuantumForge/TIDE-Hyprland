@@ -39,22 +39,34 @@ launch() {
       qemu-system-x86_64 "${accel[@]}" -machine q35 "${fw[@]}" \
       -m 5120 -smp 2 -vga none -device virtio-vga-gl,xres=1280,yres=800 -display gtk,gl=on \
       -device intel-hda -audiodev none,id=nullaudio -device hda-duplex,audiodev=nullaudio \
-      -nic none -serial file:boot.log -monitor unix:monitor,server=on,wait=off \
+      -nic none -serial file:boot.log -qmp unix:monitor,server=on,wait=off \
       "${drive[@]}" -no-reboot "$@" &
     pid=$!
 }
 console() {
     python3 - "$@" <<'PY'
-import socket, sys, time
+import json, socket, sys, time
 with socket.socket(socket.AF_UNIX) as s:
+    s.settimeout(12)
     s.connect("monitor")
+    inp=s.makefile('rb')
+    assert "QMP" in json.loads(inp.readline())
+    def qmp(cmd, **args):
+        s.sendall(json.dumps({"execute":cmd,"arguments":args}).encode()+b"\n")
+        while True:
+            r=json.loads(inp.readline())
+            if "error" in r: raise RuntimeError(r["error"])
+            if "return" in r: return r["return"]
+    qmp("qmp_capabilities")
     def command(line,wait=.4):
-        s.sendall((line+"\n").encode())
+        if line.startswith("screendump "):
+            qmp("screendump", filename=line.split(" ",1)[1])
+        elif line=="quit":
+            qmp("quit")
+        else:
+            msg=qmp("human-monitor-command",**{"command-line":line})
+            if msg: raise RuntimeError(msg)
         time.sleep(wait)
-        s.setblocking(False)
-        try: s.recv(65536)
-        except BlockingIOError: pass
-        s.setblocking(True)
     keys={" ":"spc","/":"slash","|":"shift-backslash","-":"minus",".":"dot","_":"shift-minus","S":"shift-s","&":"shift-7",":":"shift-semicolon",";":"semicolon","=":"equal","!":"shift-1"}
     for arg in sys.argv[1:]:
         if arg.startswith("type:"):
@@ -65,7 +77,7 @@ with socket.socket(socket.AF_UNIX) as s:
 PY
 }
 screen() {
-    console "screendump $scratch/result.ppm"
+    console "screendump $scratch/result.ppm" || return 0
     /usr/bin/python3 -c 'from PIL import Image; Image.open("result.ppm").save("result.png")'
     cp result.png "$here/$firmware.png"
     tesseract result.png stdout 2>/dev/null | tail -20 || true
@@ -86,13 +98,21 @@ expect() {
         if grep -aqE "$pattern" boot.log;then echo "Found $pattern";return 0;fi
         if grep -aqE 'TIDE_PROBE_FAILED|INCOMPLETE|TIDE_SETUP (ERROR|FAILED|-1)' boot.log; then break; fi
         kill -0 "$pid" || break
+        if ((i%45 == 44)); then screen; fi
         if ((i%20 == 19)); then tail -c 440 boot.log | tr -cd '\12\15\40-\176'; fi
         sleep 2
     done
     echo "Missing $pattern"; return 1
 }
-launch -smbios type=1,product=TIDE-QA -drive "file=$iso,if=none,id=installer,media=cdrom,readonly=on,format=raw" -device ide-cd,drive=installer,bus=ide.1 -boot d
-expect TIDE_LOCK_ACTIVE 250
+if [[ $firmware == UEFI ]]; then
+    echo 'Testing directly written, read-only USB installation media'
+    launch -smbios type=1,product=TIDE-QA -device qemu-xhci,id=xhci \
+        -drive "file=$iso,if=none,id=installer,readonly=on,format=raw" \
+        -device usb-storage,bus=xhci.0,drive=installer,removable=on,bootindex=1
+else
+    launch -smbios type=1,product=TIDE-QA -drive "file=$iso,if=none,id=installer,media=cdrom,readonly=on,format=raw" -device ide-cd,drive=installer,bus=ide.1 -boot d
+fi
+expect TIDE_LOCK_ACTIVE 145
 console type:tide key:ret
 expect 'TIDE_SETUP 0'
 for item in "TIDE_BOOT_$firmware" TIDE_READY TIDE_DESKTOP_OK TIDE_PROBE_DONE; do grep -aq "$item" boot.log; done

@@ -60,6 +60,8 @@ prepare() {
 iso_name="tide-horizon"
 iso_application="TIDE Horizon - Live desktop and Arch installer"
 iso_version="5.1.0"
+# Always keep the installation source mounted, including on high-memory USB boots.
+kernel_params_x86_64="copytoram=n systemd.firstboot=no console=ttyS0,115200 console=tty0"
 file_permissions=()
 iso_publisher="TIDE <https://github.com/NeoQuantumForge/TIDE-Hyprland>"
 airootfs_image_type="squashfs"
@@ -68,8 +70,11 @@ PROFILE
     mkdir -p "$fs/opt/tide" "$fs/etc/skel" "$units/getty@tty1.service.d" "$units/multi-user.target.wants"
     mkdir -p "$fs/etc/mkinitcpio.conf.d" "$fs/etc/systemd/system-generators" "$fs/etc/systemd/logind.conf.d" "$fs/usr/share/applications"
     printf '%s\n' 'HOOKS=(base udev microcode modconf memdisk archiso archiso_loop_mnt block filesystems keyboard)' 'COMPRESSION="zstd"' > "$fs/etc/mkinitcpio.conf.d/archiso.conf"
+    ln -s /dev/null "$units/serial-getty@ttyS0.service"
+    ln -s /dev/null "$units/systemd-firstboot.service"
     echo 'LANG=C.UTF-8' > "$fs/etc/locale.conf"
     echo 'tide-live' > "$fs/etc/hostname"
+    ln -s /usr/share/zoneinfo/Asia/Karachi "$fs/etc/localtime"
     ln -s /dev/null "$fs/etc/systemd/system-generators/systemd-gpt-auto-generator"
     printf '[Login]\nHandleLidSwitch=ignore\n' > "$fs/etc/systemd/logind.conf.d/do-not-suspend.conf"
     cat > "$fs/usr/share/applications/tide-install.desktop" <<'DESKTOP'

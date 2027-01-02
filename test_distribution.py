@@ -247,6 +247,7 @@ class Distribution(unittest.TestCase):
         self.assertFalse((fs / "opt/tide/.git").exists())
         packages = (profile / "packages.x86_64").read_text().splitlines()
         self.assertIn("hyprland", packages)
+        self.assertIn("copytoram=n", (profile / "profiledef.sh").read_text())
         self.assertNotIn("quickshell", packages)
         self.assertEqual(packages.count("mesa"), 1)
         self.assertIn(
