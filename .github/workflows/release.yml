@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == '5f4b8b2e8189bae07260fcce194262ee7b9bd686')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == 'ab73b7ac19487a81153b83535f2b4fe55e083f58')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -96,9 +96,9 @@ jobs:
             echo "A tag already exists. Refusing to replace it."
             exit 1
           fi
-          gh release create "$TAG" --target "$SOURCE_SHA" --draft --title "TIDE ${TAG#v} · Horizon" \
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "TIDE ${TAG#v} · Horizon" \
             --notes-file ../notes.md "$ISO" SHA256SUMS "$ISO.sigstore.jsonl"
-          id=$(gh api "repos/$GH_REPO/releases" | jq -r '.[] | select(.tag_name == env.TAG and .draft and .target_commitish == env.SOURCE_SHA) | .id')
+          id=$(gh api "repos/$GH_REPO/releases" | jq -r '.[] | select(.tag_name == env.TAG and .draft and .target_commitish == env.GITHUB_SHA) | .id')
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api "repos/$GH_REPO/releases/$id" > ../draft.json
           jq -e '(.assets|length)==3 and all(.assets[]; .state=="uploaded")' ../draft.json
