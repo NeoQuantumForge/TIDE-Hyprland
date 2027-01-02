@@ -2,7 +2,7 @@ name: Horizon live ISO
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/live.yml', 'appliance.sh', 'live_iso.sh', 'live_probe.py', 'live_vm.sh', 'install_window.py', 'tide_install.py']
+    paths: ['appliance.sh', 'live_iso.sh', 'live_probe.py', 'live_vm.sh', 'install_window.py', 'tide_install.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -121,6 +121,14 @@ jobs:
           grep -q '^cpus=2' machine
           grep -q '^memory=5120' machine
           grep -Eq '^storagecontrollertype0="IntelAhci"' machine
+          grep -q '^vram=128$' machine
+          grep -q '^graphicscontroller="vmsvga"' machine
+          grep -q '^accelerate3d="on"' machine
+          grep -q '^ioapic="on"' machine
+          grep -q '^nic1="nat"' machine
+          grep -q '^audio_out="on"' machine
+          grep -q '^audio_in="off"' machine
+          grep -Eq '^"SATA-0-0"=".+[.](vmdk|vdi)"' machine
   sign:
     needs: [image, boot, virtualbox]
     runs-on: ubuntu-latest
