@@ -1,5 +1,8 @@
 name: Publish verified live ISO
 on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/release.yml"]
   workflow_dispatch:
     inputs:
       run_id:
@@ -18,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.before == '5f4b8b2e8189bae07260fcce194262ee7b9bd686')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -26,8 +29,8 @@ jobs:
       contents: write
       attestations: read
     env:
-      RUN_ID: ${{ inputs.run_id }}
-      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id || '53234277523' }}
+      TAG: ${{ inputs.tag || 'v5.0.0' }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Require the tested main build and verify its original bytes
@@ -54,6 +57,9 @@ jobs:
           test "$(stat -c %s "$iso")" -lt 2147483648
           sha256sum "$iso" | cmp - SHA256SUMS
           hash=$(cut -d' ' -f1 SHA256SUMS)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$sha" == '5f4b8b2e8189bae07260fcce194262ee7b9bd686' && "$hash" == 'fa9729c9e4bfc94230dc1c377d2304d350a7f50236e893b870819407d2c7a1e8' ]]
+          fi
           gh attestation download "$iso" --repo "$GH_REPO"
           mv "sha256:$hash.jsonl" "$iso.sigstore.jsonl"
           gh attestation verify "$iso" --repo "$GH_REPO" --bundle "$iso.sigstore.jsonl" \
@@ -90,9 +96,9 @@ jobs:
             echo "A tag already exists. Refusing to replace it."
             exit 1
           fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "TIDE ${TAG#v} · Horizon" \
+          gh release create "$TAG" --target "$SOURCE_SHA" --draft --title "TIDE ${TAG#v} · Horizon" \
             --notes-file ../notes.md "$ISO" SHA256SUMS "$ISO.sigstore.jsonl"
-          id=$(gh api "repos/$GH_REPO/releases" | jq -r '.[] | select(.tag_name == env.TAG and .draft and .target_commitish == env.GITHUB_SHA) | .id')
+          id=$(gh api "repos/$GH_REPO/releases" | jq -r '.[] | select(.tag_name == env.TAG and .draft and .target_commitish == env.SOURCE_SHA) | .id')
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api "repos/$GH_REPO/releases/$id" > ../draft.json
           jq -e '(.assets|length)==3 and all(.assets[]; .state=="uploaded")' ../draft.json
