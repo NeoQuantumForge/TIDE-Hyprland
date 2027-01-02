@@ -36,7 +36,13 @@ with socket.socket(socket.AF_UNIX) as s:
 PY
 }
 trap 'console quit || true; kill "$pid" 2>/dev/null || true' EXIT
+touch boot.log
 for i in {1..190}; do
+    if [[ ! -f unlock.sent ]] && grep -aq TIDE_LOCK_ACTIVE boot.log; then
+        touch unlock.sent
+        # Enter the disposable live account password inside this isolated VM.
+        for key in t i d e ret; do console "sendkey $key"; done
+    fi
     if grep -aqE 'TIDE_PROBE_DONE|TIDE_PROBE_FAILED' boot.log; then break; fi
     kill -0 "$pid" || break
     if ((i%12 == 0)); then

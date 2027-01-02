@@ -62,42 +62,62 @@ def desktop():
             for cmd in tide.services(state).values()
         ),
     )
-    run("tide", "doctor", timeout=45)
-    print("PASS live doctor and shortcuts")
-    assert not ipc("configerrors")
-    assert {1, 2, 3, 4, 5}.issubset({w["id"] for w in ipc("workspaces")})
-    print("PASS persistent workspaces")
-    for n in (2, 1):
-        run("hyprctl", "dispatch", f"hl.dsp.focus({{workspace={n}}})")
-        until(f"workspace {n}", lambda: ipc("activeworkspace")["id"] == n)
-    from PySide6.QtGui import QImage
 
-    def frame():
-        raw = sp.check_output(["grim", "-s", "0.5", "-"], timeout=20)
-        image = QImage.fromData(raw)
-        if image.width() < 250 or image.height() < 180:
-            return False
-        colors = {
-            image.pixel(x, y)
-            for x in range(0, image.width(), 9)
-            for y in range(0, image.height(), 9)
-        }
-        return len(colors) > 128
+    def diagnostics():
+        print("Loaded binding example", ipc("binds")[:1])
+        run("tide", "doctor", timeout=45)
+        print("PASS live doctor and shortcuts")
+        assert not tide.config_errors()
 
-    until("rendered desktop pixels via grim", frame)
-    app = sp.Popen(["tide", "horizon"])
-    try:
-        until(
-            "Horizon window mapped",
-            lambda: any(
-                "Horizon" in w.get("title", "") and w.get("mapped")
-                for w in ipc("clients")
-            ),
-        )
-    finally:
-        app.terminate()
-        app.wait(timeout=10)
-    print("TIDE_DESKTOP_OK")
+    def persistent():
+        assert {1, 2, 3, 4, 5}.issubset({w["id"] for w in ipc("workspaces")})
+        print("PASS persistent workspaces")
+
+    def switch():
+        for n in (2, 1):
+            run("hyprctl", "dispatch", f"hl.dsp.focus({{workspace={n}}})")
+            until(f"workspace {n}", lambda: ipc("activeworkspace")["id"] == n)
+
+    def pixels():
+        from PySide6.QtGui import QImage
+
+        def frame():
+            raw = sp.check_output(["grim", "-s", "0.5", "-"], timeout=20)
+            image = QImage.fromData(raw)
+            if image.width() < 250 or image.height() < 180:
+                return False
+            colors = {
+                image.pixel(x, y)
+                for x in range(0, image.width(), 9)
+                for y in range(0, image.height(), 9)
+            }
+            return len(colors) > 128
+
+        until("rendered desktop pixels via grim", frame)
+
+    def open_horizon():
+        app = sp.Popen(["tide", "horizon"])
+        try:
+            until(
+                "Horizon window mapped",
+                lambda: any(
+                    "Horizon" in w.get("title", "") and w.get("mapped")
+                    for w in ipc("clients")
+                ),
+            )
+        finally:
+            app.terminate()
+            app.wait(timeout=10)
+
+    failed = []
+    for test in (diagnostics, persistent, switch, pixels, open_horizon):
+        try:
+            test()
+        except Exception as error:
+            print("FAILED", test.__name__, repr(error))
+            failed.append(test.__name__)
+    if not failed:
+        print("TIDE_DESKTOP_OK")
 
     def screens():
         count = len(ipc("monitors"))
@@ -124,16 +144,21 @@ def desktop():
         print("PASS NetworkManager active, SSH inactive")
 
     def lock():
-        p = sp.Popen(["hyprlock"])
-        time.sleep(5)
+        p = sp.Popen(["hyprlock", "-c", tide.LIVE / "lock.conf"])
+        time.sleep(6)
         assert p.poll() is None
-        print("PASS Hyprlock process remained active for five seconds")
+        print("TIDE_LOCK_ACTIVE", flush=True)
+        assert p.wait(timeout=45) == 0
+        assert ipc("monitors")
+        print("PASS lock and unlock using live account")
 
     for test in [screens, audio, network, lock]:
         try:
             test()
         except Exception as error:
             print("INCOMPLETE", test.__name__, repr(error))
+    if failed:
+        raise RuntimeError(f"Guest checks failed: {failed}")
     print("TIDE_PROBE_DONE")
 
 

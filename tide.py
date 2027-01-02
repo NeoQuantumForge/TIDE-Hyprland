@@ -183,9 +183,40 @@ def control(*args):
     return p.stdout.strip()
 
 
+def config_errors():
+    # Hyprland 0.57 may encode a successful validation as [""].
+    entries = json.loads(control("-j", "configerrors") or "[]")
+    if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
+        raise RuntimeError("Unexpected Hyprland configuration response")
+    return [e for e in entries if e.strip()]
+
+
+def missing_shortcuts(combos, binds):
+    # Lua dispatchers may expose a function rather than the command string.
+    bits = {"SUPER": 64, "CTRL": 4, "SHIFT": 1, "ALT": 8}
+    missing = []
+    for combo in combos:
+        *mods, key = d.key(combo["key"]).split("+")
+        mask = sum(bits[m] for m in mods)
+        matches = [
+            b
+            for b in binds
+            if str(b.get("key", "")).upper() == key
+            and b.get("modmask") == mask
+            and not b.get("submap")
+        ]
+        if not any(
+            combo["id"] in str(b.get("arg", ""))
+            or "launch " not in str(b.get("arg", ""))
+            for b in matches
+        ):
+            missing.append(combo["id"])
+    return missing
+
+
 def reload():
     control("reload")
-    errors = json.loads(control("-j", "configerrors") or "[]")
+    errors = config_errors()
     if errors:
         raise RuntimeError(str(errors))
 
@@ -908,12 +939,11 @@ def main(argv):
             if state()["plus"]["enabled"][tool] and not shutil.which(program):
                 print("Optional feature unavailable:", tool, "needs", program)
         if runtime():
-            errors = json.loads(control("-j", "configerrors") or "[]")
+            errors = config_errors()
             if errors:
                 raise RuntimeError("Live configuration errors: " + str(errors))
             binds = json.loads(control("-j", "binds"))
-            ids = [c["id"] for c in state()["combos"]]
-            missing = [uid for uid in ids if uid not in json.dumps(binds)]
+            missing = missing_shortcuts(state()["combos"], binds)
             if missing:
                 raise RuntimeError("Missing loaded shortcuts: " + str(missing))
             print("Loaded shortcuts:", len(binds))

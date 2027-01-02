@@ -208,6 +208,31 @@ class Distribution(unittest.TestCase):
                 updates.unpack(file, self.root / str(i))
         self.assertFalse((self.root / "escape").exists())
 
+    def test_live_diagnostics(self):
+        for response in ("[]", '[""]', '[" ", ""]'):
+            with patch.object(t, "control", return_value=response):
+                t.reload()
+        for response in ('["", "unknown window rule"]', "{}", "[null]"):
+            with (
+                patch.object(t, "control", return_value=response),
+                self.assertRaises(RuntimeError),
+            ):
+                t.reload()
+
+    def test_loaded_shortcuts(self):
+        combo = dict(id="123456789012", key="SUPER+ALT+D")
+        binding = dict(modmask=72, key="d", arg="", dispatcher="lua")
+        self.assertFalse(t.missing_shortcuts([combo], [binding]))
+        for invalid in (
+            dict(modmask=64),
+            dict(key="f"),
+            dict(submap="resize"),
+            dict(arg="launch 999999999999"),
+        ):
+            self.assertEqual(
+                t.missing_shortcuts([combo], [{**binding, **invalid}]), [combo["id"]]
+            )
+
     def test_live_profile(self):
         template = self.root / "template"
         template.mkdir()
