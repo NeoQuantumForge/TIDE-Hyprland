@@ -36,6 +36,7 @@ launch() {
     rm -f monitor
     : > boot.log
     xvfb-run -a -s '-screen 0 1600x1000x24 +extension GLX' \
+      bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" >display; exec "$@"' _ \
       qemu-system-x86_64 "${accel[@]}" -machine q35 "${fw[@]}" \
       -m 5120 -smp 2 -vga none -device virtio-vga-gl,xres=1280,yres=800 -display gtk,gl=on \
       -device intel-hda -audiodev none,id=nullaudio -device hda-duplex,audiodev=nullaudio \
@@ -77,8 +78,9 @@ with socket.socket(socket.AF_UNIX) as s:
 PY
 }
 screen() {
-    console "screendump $scratch/result.ppm" || return 0
-    /usr/bin/python3 -c 'from PIL import Image; Image.open("result.ppm").save("result.png")'
+    # A GL scanout may have no QMP surface. Capture the isolated X server.
+    [[ -s display ]] || return 0
+    DISPLAY=$(head -1 display) XAUTHORITY=$(tail -1 display) /usr/bin/python3 -c 'from PIL import ImageGrab; ImageGrab.grab().save("result.png")' || console "screendump $scratch/result.png" || return 0
     cp result.png "$here/$firmware.png"
     tesseract result.png stdout 2>/dev/null | tail -20 || true
 }
@@ -143,8 +145,9 @@ if [[ $target == sda ]]; then
     for n in {1..45}; do
         sleep 4
         screen
-        if tesseract result.png stdout 2>/dev/null | grep -qi 'new password'; then break; fi
+        if tesseract result.png stdout 2>/dev/null | grep -Eqi 'password|aurelian'; then break; fi
     done
+    sleep 2
     console type:freshwelcome5487 key:ret
     sleep 1
     console type:freshwelcome5487 key:ret

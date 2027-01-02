@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QProgressBar,
     QStackedWidget,
+    QScrollArea,
     QFormLayout,
     QPlainTextEdit,
 )
@@ -79,7 +80,23 @@ class Setup(QWidget):
         self.title = label("", "title")
         base.addWidget(self.title)
         self.pages = QStackedWidget()
-        base.addWidget(self.pages, 1)
+        viewport = QScrollArea()
+        viewport.setWidgetResizable(True)
+        viewport.setFrameShape(QScrollArea.Shape.NoFrame)
+        viewport.setWidget(self.pages)
+        base.addWidget(viewport, 1)
+        compact = (
+            self.screen().availableGeometry().width() < 800
+            or self.screen().availableGeometry().height() < 610
+        )
+        if compact:
+            base.setContentsMargins(14, 10, 14, 10)
+            base.setSpacing(5)
+            self.resize(560, 390)
+            self.setStyleSheet(
+                STYLE
+                + "QWidget {font-size:13px;} QLabel#title {font-size:20px;} QPushButton {padding:6px 10px;}"
+            )
 
         def page():
             w = QWidget()
@@ -105,7 +122,8 @@ class Setup(QWidget):
                 )
             )
         art.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        welcome.addWidget(art)
+        if not compact:
+            welcome.addWidget(art)
         welcome.addWidget(
             label(
                 "Aurelian   /   Coast wallpaper   ·   Lagoon colors   ·   Waybar   ·   Workspaces 1–5",
@@ -131,7 +149,7 @@ class Setup(QWidget):
         )
         bar = QHBoxLayout()
         self.drive = QComboBox()
-        self.drive.setMinimumWidth(380)
+        self.drive.setMinimumWidth(260 if compact else 380)
         self.drive.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -178,7 +196,7 @@ class Setup(QWidget):
         self.summary = label("", "")
         review.addWidget(self.summary)
         self.ack = QCheckBox(
-            "I have backed up my files and accept permanent loss of all data on this disk."
+            "I have a backup and accept permanent loss of this disk’s contents."
         )
         review.addWidget(self.ack)
         self.instruction = label("", "alert")
@@ -268,7 +286,7 @@ class Setup(QWidget):
                 + "”  to continue."
             )
         focus = [self.go, self.drive, self.user, self.ack, self.details][n]
-        QTimer.singleShot(150, lambda: focus.setFocus())
+        QTimer.singleShot(150, focus, lambda: focus.setFocus())
         self.mark(str(n))
 
     def refresh(self):

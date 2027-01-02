@@ -324,6 +324,7 @@ class Distribution(unittest.TestCase):
                 ti.validate(req, current)
 
     def test_installer_review_invalidated(self):
+        from PySide6.QtTest import QTest
         import install_window as ui
 
         disk = dict(
@@ -340,6 +341,7 @@ class Distribution(unittest.TestCase):
         ):
             win = ui.Setup()
             self.addCleanup(win.close)
+            self.addCleanup(QTest.qWait, 250)
             win.advance()
             win.advance()
             self.assertEqual(win.page, 1)

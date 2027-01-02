@@ -320,23 +320,29 @@ def configure(root, path, req, root_id, esp_id):
     )
     step(92, "Setting up Aurelian, Coast and Waybar")
     home = Path("home") / user
-    ch(
-        "runuser",
-        "-u",
-        user,
-        "--",
-        "env",
-        "-i",
-        f"HOME=/home/{user}",
-        f"USER={user}",
-        f"LOGNAME={user}",
-        "LANG=en_US.UTF-8",
-        "PATH=/usr/bin",
-        "/usr/bin/python3",
-        "-EsB",
-        "/opt/tide/tide.py",
-        "install",
-    )
+    # Hyprland's parser needs a private runtime even before pam_systemd
+    # creates the first real login session. Never borrow the live user's.
+    with tempfile.TemporaryDirectory(dir=root / home, prefix=".tide-runtime-") as tmp:
+        runtime = "/" + str(Path(tmp).relative_to(root))
+        ch("chown", f"{user}:{user}", runtime)
+        ch(
+            "runuser",
+            "-u",
+            user,
+            "--",
+            "env",
+            "-i",
+            f"HOME=/home/{user}",
+            f"USER={user}",
+            f"LOGNAME={user}",
+            f"XDG_RUNTIME_DIR={runtime}",
+            "LANG=en_US.UTF-8",
+            "PATH=/usr/bin",
+            "/usr/bin/python3",
+            "-EsB",
+            "/opt/tide/tide.py",
+            "install",
+        )
     need((root / home / ".config/hypr/hyprland.lua").is_file(), "Desktop setup failed")
     write(
         home / ".bash_profile",
