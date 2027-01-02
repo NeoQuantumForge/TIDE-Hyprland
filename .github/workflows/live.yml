@@ -2,7 +2,7 @@ name: Horizon live ISO
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/live.yml', 'live_iso.sh', 'live_probe.py', 'live_vm.sh', 'install_window.py', 'tide_install.py']
+    paths: ['appliance.sh', 'live_iso.sh', 'live_probe.py', 'live_vm.sh', 'install_window.py', 'tide_install.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        firmware: [UEFI, BIOS]
+        firmware: [UEFI, BIOS, Appliance]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,7 +77,21 @@ jobs:
       - name: Test live desktop, graphical install and independent disk boot
         env:
           BOOT_MODE: ${{ matrix.firmware }}
-        run: bash live_vm.sh "$BOOT_MODE" out/tide-horizon-*.iso
+        run: |
+          if [[ "$BOOT_MODE" == Appliance ]]; then
+            bash live_vm.sh BIOS out/tide-horizon-*.iso appliance
+            mv BIOS.png Appliance.png
+          else
+            bash live_vm.sh "$BOOT_MODE" out/tide-horizon-*.iso
+          fi
+      - uses: actions/upload-artifact@v4
+        if: matrix.firmware == 'Appliance'
+        with:
+          name: tide-horizon-vm
+          path: appliance/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -85,8 +99,29 @@ jobs:
           path: '${{ matrix.firmware }}.png'
           retention-days: 7
           if-no-files-found: ignore
+  virtualbox:
+    needs: boot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tide-horizon-vm
+      - name: Check OVF interpretation and import the actual disk
+        run: |
+          set -euo pipefail
+          sha256sum -c OVA-SHA256SUMS
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends virtualbox
+          VBoxManage import ./*.ova --dry-run
+          VBoxManage import ./*.ova --vsys 0 --vmname TIDE-Import
+          VBoxManage showvminfo TIDE-Import --machinereadable | tee machine
+          grep -Eq '^ostype=.*64-bit' machine
+          grep -q '^cpus=2' machine
+          grep -q '^memory=5120' machine
+          grep -Eq '^storagecontrollertype0="IntelAhci"' machine
   sign:
-    needs: [image, boot]
+    needs: [image, boot, virtualbox]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -97,19 +132,29 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: tide-horizon-live
-      - run: sha256sum --check SHA256SUMS
+      - uses: actions/download-artifact@v4
+        with:
+          name: tide-horizon-vm
+      - run: |
+          sha256sum --check SHA256SUMS
+          sha256sum --check OVA-SHA256SUMS
+          cat SHA256SUMS OVA-SHA256SUMS
       - uses: actions/attest@v4
         with:
-          subject-path: 'tide-horizon-*.iso'
+          subject-path: |
+            tide-horizon-*.iso
+            tide-horizon-*.ova
           create-storage-record: false
       - name: Verify the ISO attestation
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for delay in 2 10 30; do
+          for image in tide-horizon-*.iso tide-horizon-*.ova; do
+            for delay in 2 10 30; do
             sleep "$delay"
-            gh attestation verify tide-horizon-*.iso -R "$GITHUB_REPOSITORY" \
+            gh attestation verify "$image" -R "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/live.yml" \
-              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners && exit 0
+              --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners && break
+            if [[ $delay == 30 ]]; then exit 1; fi
+            done
           done
-          exit 1
